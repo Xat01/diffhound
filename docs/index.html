@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DiffHound — Free, Open-Source AI Code Reviewer</title>
+  <meta name="description" content="Clean-room, open-source AI code reviewer. Run locally via CLI, on GitHub Actions, or as a self-hosted Cloudflare Worker GitHub App." />
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0f766e;
+      --accent-hover: #0d5e58;
+      --accent-fg: #ffffff;
+      --badge-high-bg: #fee2e2;
+      --badge-high-fg: #991b1b;
+      --add-bg: #dcfce7;
+      --add-fg: #14532d;
+      --code-bg: #0f172a;
+      --code-fg: #e2e8f0;
+      --warn-bg: #fef3c7;
+      --warn-border: #f59e0b;
+      --warn-fg: #78350f;
+      --radius: 10px;
+      --max: 920px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --surface: #111827;
+        --surface-alt: #1e293b;
+        --border: #263244;
+        --text: #e2e8f0;
+        --muted: #94a3b8;
+        --accent: #14b8a6;
+        --accent-hover: #2dd4bf;
+        --accent-fg: #042f2e;
+        --badge-high-bg: #450a0a;
+        --badge-high-fg: #fca5a5;
+        --add-bg: #052e16;
+        --add-fg: #86efac;
+        --code-bg: #020617;
+        --code-fg: #e2e8f0;
+        --warn-bg: #291d07;
+        --warn-border: #d97706;
+        --warn-fg: #fcd34d;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+
+    .wrap {
+      max-width: var(--max);
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    header {
+      padding: 56px 0 36px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: clamp(2rem, 5vw, 3rem);
+      line-height: 1.1;
+      letter-spacing: -0.025em;
+    }
+
+    .subtitle {
+      margin: 0 0 24px;
+      font-size: 1.1rem;
+      color: var(--muted);
+      max-width: 640px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .btn {
+      display: inline-block;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      text-decoration: none;
+      border: 1px solid var(--border);
+      color: var(--text);
+      background: var(--surface);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-fg);
+    }
+
+    .btn-primary:hover { background: var(--accent-hover); }
+
+    section {
+      padding: 40px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h2 {
+      margin: 0 0 8px;
+      font-size: 1.45rem;
+      letter-spacing: -0.015em;
+    }
+
+    .lead {
+      margin: 0 0 20px;
+      color: var(--muted);
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-top: 20px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+
+    .card h3 {
+      margin: 0 0 6px;
+      font-size: 1rem;
+    }
+
+    .card p {
+      margin: 0;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    .review-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    .review-head {
+      padding: 10px 14px;
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.85rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .review-body {
+      padding: 14px;
+      font-size: 0.94rem;
+    }
+
+    .badge-high {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: var(--badge-high-bg);
+      color: var(--badge-high-fg);
+      font-weight: 700;
+      font-size: 0.78rem;
+      letter-spacing: 0.03em;
+    }
+
+    .suggestion {
+      margin-top: 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .suggestion-label {
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .suggestion pre {
+      margin: 0;
+      padding: 10px;
+      background: var(--add-bg);
+      color: var(--add-fg);
+      border-radius: 0;
+      font-size: 0.86rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      font-size: 0.9rem;
+    }
+
+    th, td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+
+    th {
+      background: var(--surface-alt);
+      font-weight: 600;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--muted);
+    }
+
+    tr:last-child td { border-bottom: 0; }
+
+    code, pre {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    pre {
+      margin: 10px 0 0;
+      padding: 12px 14px;
+      background: var(--code-bg);
+      color: var(--code-fg);
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 0.84rem;
+      line-height: 1.5;
+    }
+
+    details {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 12px;
+    }
+
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.98rem;
+    }
+
+    .note {
+      margin-top: 16px;
+      padding: 12px 14px;
+      border-left: 3px solid var(--warn-border);
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+      border-radius: 0 6px 6px 0;
+      font-size: 0.88rem;
+    }
+
+    .meta-link {
+      font-size: 0.9rem;
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .meta-link:hover { text-decoration: underline; }
+
+    footer {
+      padding: 28px 0 48px;
+      font-size: 0.88rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    footer a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <span class="eyebrow">MIT License &middot; Open Source &middot; BYOK</span>
+      <h1>DiffHound</h1>
+      <p class="subtitle">
+        A minimal, clean-room AI code reviewer that runs for <strong>$0</strong> hosting — locally via CLI, in GitHub Actions, or as a self-hosted Cloudflare Worker GitHub App.
+      </p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com/Xat01/diffhound">View on GitHub</a>
+        <a class="btn" href="https://github.com/Xat01/diffhound#readme">Read Full Setup Docs</a>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <h3>High-signal reviews</h3>
+          <p>Flags concrete bugs, logic errors, and security risks only. Strict JSON schema, confidence floor (<code>0.7</code>), and hard finding cap (<code>10</code>).</p>
+        </div>
+        <div class="card">
+          <h3>2 runtime dependencies</h3>
+          <p>Just <code>@google/genai</code> and <code>zod</code>. Native <code>fetch</code>, Web Crypto HMAC, and Node built-ins everywhere else.</p>
+        </div>
+        <div class="card">
+          <h3>Zero-infra or 1-click App</h3>
+          <p>Start locally, drop a workflow in one repo, or self-host a stateless Worker with zero DB, KV, or Queues.</p>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section id="output">
+        <h2>Verified Live PR Output</h2>
+        <p class="lead">
+          Captured from a live smoke test run by the DiffHound GitHub App (<code>gemini-3.5-flash-lite</code>, <code>side: RIGHT</code>, zero GitHub <code>422</code> errors):
+        </p>
+
+        <div class="review-box">
+          <div class="review-head">
+            <span><strong>diffhound[bot]</strong> &middot; <code>tests/_diffhound_inline_smoke.py:8</code></span>
+            <span>side: RIGHT</span>
+          </div>
+          <div class="review-body">
+            <p style="margin:0 0 8px;">
+              <span class="badge-high">HIGH</span>
+              <span style="color:var(--muted);font-size:0.86rem;">(confidence: 0.99)</span>
+            </p>
+            <p style="margin:0;">
+              SQL injection vulnerability: using f-string interpolation to insert untrusted input &lsquo;username&rsquo; directly into the SQL query string.
+            </p>
+            <div class="suggestion">
+              <div class="suggestion-label">Suggested change</div>
+              <pre><code>cursor.execute("SELECT id FROM users WHERE username = ?", (username,))</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <table aria-label="Observed live telemetry">
+          <thead>
+            <tr>
+              <th>Run Type</th>
+              <th>Model</th>
+              <th>Diff Size</th>
+              <th>Duration</th>
+              <th>Observed Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>First review (clean PR)</td>
+              <td><code>gemini-3.5-flash-lite</code></td>
+              <td>3 files / 33 lines (~950 est. tokens)</td>
+              <td>2.4 s (<code>cpuTime: 15 ms</code>)</td>
+              <td>Summary posted (0 findings)</td>
+            </tr>
+            <tr>
+              <td>Duplicate redelivery (SHA match)</td>
+              <td><code>gemini-3.5-flash-lite</code></td>
+              <td>Skipped via <code>sha</code> marker</td>
+              <td>426 ms (<code>cpuTime: 3 ms</code>)</td>
+              <td>0 LLM calls, no duplicate comment</td>
+            </tr>
+            <tr>
+              <td>Smoke test (intentional SQLi)</td>
+              <td><code>gemini-3.5-flash-lite</code></td>
+              <td>1 file / 13 lines (~141 est. tokens)</td>
+              <td>&lt; 15 s</td>
+              <td>1 inline <code>suggestion</code> + summary (0 &times; <code>422</code>)</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="note">
+          <strong>Honest limits &amp; model note:</strong> The repo default model in code is <code>gemini-4-hydrogen</code>; the live Worker telemetry above used <code>DIFFHOUND_MODEL=gemini-3.5-flash-lite</code> because default reasoning latency exceeded Cloudflare Workers&rsquo; 30 s <code>ctx.waitUntil()</code> window. The Workers Free plan also has a <code>10 ms</code> CPU limit (the <code>15 ms</code> burst above succeeded, though larger diffs risk CPU termination). Avoid installing a self-hosted App with your own API key on public repos where external fork PRs can spend your quota.
+        </div>
+      </section>
+
+      <section id="quickstart">
+        <h2>Quickstart</h2>
+        <p class="lead">
+          Three minimal ways to run DiffHound. Full permissions, flags, and secret setup live in the
+          <a class="meta-link" href="https://github.com/Xat01/diffhound#readme">README</a>.
+        </p>
+
+        <details open>
+          <summary>1. Local CLI (pre-push review)</summary>
+          <pre><code>npm install &amp;&amp; npm run build
+export GEMINI_API_KEY="your-key"
+node dist/src/cli.js review --staged</code></pre>
+        </details>
+
+        <details>
+          <summary>2. GitHub Action ($0 runner, no hosting)</summary>
+          <pre><code>on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: Xat01/diffhound@main
+        with:
+          gemini-api-key: ${{ secrets.GEMINI_API_KEY }}</code></pre>
+        </details>
+
+        <details>
+          <summary>3. Self-Hosted GitHub App (Cloudflare Workers)</summary>
+          <pre><code># Point your GitHub App Webhook URL at https://&lt;your-worker&gt;.workers.dev/webhooks/github
+npx wrangler secret put GITHUB_APP_ID
+npx wrangler secret put GITHUB_APP_PRIVATE_KEY
+npx wrangler secret put GITHUB_WEBHOOK_SECRET
+npx wrangler secret put GEMINI_API_KEY
+npx wrangler deploy</code></pre>
+        </details>
+      </section>
+    </main>
+
+    <footer>
+      <span>DiffHound &middot; Clean-room open source &middot; MIT License</span>
+      <span>
+        <a href="https://github.com/Xat01/diffhound">GitHub</a>
+        &middot;
+        <a href="https://github.com/Xat01/diffhound#readme">README</a>
+      </span>
+    </footer>
+  </div>
+</body>
+</html>
