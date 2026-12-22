@@ -3,385 +3,1112 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>DiffHound — Free, Open-Source AI Code Reviewer</title>
-  <meta name="description" content="Clean-room, open-source AI code reviewer. Run locally via CLI, on GitHub Actions, or as a self-hosted Cloudflare Worker GitHub App." />
+  <title>DiffHound — AI code review without the seat tax</title>
+  <meta name="description" content="Free, open-source AI code reviewer. High-signal inline PR reviews via Local CLI, GitHub Action, or a self-hosted Cloudflare Worker GitHub App." />
   <style>
     :root {
-      color-scheme: light dark;
-      --bg: #f8fafc;
-      --surface: #ffffff;
-      --surface-alt: #f1f5f9;
-      --border: #e2e8f0;
-      --text: #0f172a;
-      --muted: #475569;
-      --accent: #0f766e;
-      --accent-hover: #0d5e58;
-      --accent-fg: #ffffff;
-      --badge-high-bg: #fee2e2;
-      --badge-high-fg: #991b1b;
-      --add-bg: #dcfce7;
-      --add-fg: #14532d;
-      --code-bg: #0f172a;
-      --code-fg: #e2e8f0;
-      --warn-bg: #fef3c7;
-      --warn-border: #f59e0b;
-      --warn-fg: #78350f;
-      --radius: 10px;
-      --max: 920px;
+      color-scheme: dark light;
+      --bg: #05070d;
+      --bg-elev: #0b101d;
+      --bg-card: #0e1424;
+      --bg-code: #070a14;
+      --border: rgba(255, 255, 255, 0.085);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f1f5f9;
+      --text-soft: #cbd5e1;
+      --muted: #8b9bb4;
+      --accent: #2dd4bf;
+      --accent-soft: rgba(45, 212, 191, 0.12);
+      --accent-border: rgba(45, 212, 191, 0.28);
+      --indigo: #818cf8;
+      --btn-fg: #031917;
+      --glow-a: rgba(45, 212, 191, 0.16);
+      --glow-b: rgba(129, 140, 248, 0.14);
+      --nav-bg: rgba(5, 7, 13, 0.72);
+      --del-bg: rgba(244, 63, 94, 0.12);
+      --del-num: rgba(244, 63, 94, 0.2);
+      --del-fg: #fda4af;
+      --add-bg: rgba(16, 185, 129, 0.12);
+      --add-num: rgba(16, 185, 129, 0.2);
+      --add-fg: #6ee7b7;
+      --badge-high-bg: rgba(244, 63, 94, 0.16);
+      --badge-high-border: rgba(244, 63, 94, 0.35);
+      --badge-high-fg: #fda4af;
+      --badge-ok-bg: rgba(16, 185, 129, 0.14);
+      --badge-ok-fg: #6ee7b7;
+      --warn-bg: rgba(245, 158, 11, 0.08);
+      --warn-border: rgba(245, 158, 11, 0.32);
+      --warn-fg: #fcd34d;
+      --shadow: 0 24px 64px -24px rgba(0, 0, 0, 0.75);
+      --tok-kw: #c084fc;
+      --tok-fn: #60a5fa;
+      --tok-str: #6ee7b7;
+      --tok-cm: #64748b;
+      --tok-num: #fbbf24;
+      --max: 1080px;
+      --radius: 14px;
     }
 
-    @media (prefers-color-scheme: dark) {
+    @media (prefers-color-scheme: light) {
       :root {
-        --bg: #0b1120;
-        --surface: #111827;
-        --surface-alt: #1e293b;
-        --border: #263244;
-        --text: #e2e8f0;
-        --muted: #94a3b8;
-        --accent: #14b8a6;
-        --accent-hover: #2dd4bf;
-        --accent-fg: #042f2e;
-        --badge-high-bg: #450a0a;
-        --badge-high-fg: #fca5a5;
-        --add-bg: #052e16;
-        --add-fg: #86efac;
-        --code-bg: #020617;
-        --code-fg: #e2e8f0;
-        --warn-bg: #291d07;
-        --warn-border: #d97706;
-        --warn-fg: #fcd34d;
+        --bg: #f8fafc;
+        --bg-elev: #ffffff;
+        --bg-card: #ffffff;
+        --bg-code: #0f172a;
+        --border: rgba(15, 23, 42, 0.09);
+        --border-strong: rgba(15, 23, 42, 0.18);
+        --text: #0f172a;
+        --text-soft: #334155;
+        --muted: #52627a;
+        --accent: #0f766e;
+        --accent-soft: rgba(15, 118, 110, 0.08);
+        --accent-border: rgba(15, 118, 110, 0.24);
+        --indigo: #4f46e5;
+        --btn-fg: #ffffff;
+        --glow-a: rgba(20, 184, 166, 0.14);
+        --glow-b: rgba(99, 102, 241, 0.1);
+        --nav-bg: rgba(248, 250, 252, 0.78);
+        --del-bg: rgba(225, 29, 72, 0.09);
+        --del-num: rgba(225, 29, 72, 0.16);
+        --del-fg: #9f1239;
+        --add-bg: rgba(5, 150, 105, 0.09);
+        --add-num: rgba(5, 150, 105, 0.16);
+        --add-fg: #065f46;
+        --badge-high-bg: #ffe4e6;
+        --badge-high-border: #fda4af;
+        --badge-high-fg: #9f1239;
+        --badge-ok-bg: #d1fae5;
+        --badge-ok-fg: #065f46;
+        --warn-bg: #fffbeb;
+        --warn-border: #f59e0b;
+        --warn-fg: #78350f;
+        --shadow: 0 20px 50px -24px rgba(15, 23, 42, 0.18);
       }
     }
 
-    * { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
 
     body {
       margin: 0;
-      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      background:
+        radial-gradient(900px 480px at 50% -120px, var(--glow-a), transparent 70%),
+        radial-gradient(700px 420px at 85% 40px, var(--glow-b), transparent 65%),
+        var(--bg);
       color: var(--text);
       line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    a { color: inherit; }
+
+    code, pre, .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
     }
 
     .wrap {
       max-width: var(--max);
       margin: 0 auto;
-      padding: 0 20px;
+      padding: 0 24px;
     }
 
-    header {
-      padding: 56px 0 36px;
+    /* Navigation */
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--nav-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
     }
 
-    .eyebrow {
-      display: inline-block;
+    .nav-inner {
+      max-width: var(--max);
+      margin: 0 auto;
+      padding: 0 24px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 0.98rem;
+      letter-spacing: -0.02em;
+      text-decoration: none;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--accent), var(--indigo));
+      display: grid;
+      place-items: center;
+      color: #031917;
+      flex-shrink: 0;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .nav-links a {
+      text-decoration: none;
+      transition: color 140ms ease;
+    }
+
+    .nav-links a:hover { color: var(--text); }
+
+    .nav-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 13px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-decoration: none;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elev);
+      color: var(--text);
+      transition: border-color 140ms ease, transform 140ms ease;
+    }
+
+    .nav-cta:hover {
+      border-color: var(--accent-border);
+      transform: translateY(-1px);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 76px 0 44px;
+      text-align: center;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 13px;
+      border-radius: 999px;
       font-size: 0.78rem;
       font-weight: 600;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
+      letter-spacing: 0.01em;
       color: var(--accent);
-      margin-bottom: 12px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      margin-bottom: 24px;
+    }
+
+    .pill-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
     }
 
     h1 {
-      margin: 0 0 12px;
-      font-size: clamp(2rem, 5vw, 3rem);
-      line-height: 1.1;
-      letter-spacing: -0.025em;
+      margin: 0 auto 18px;
+      max-width: 780px;
+      font-size: clamp(2.45rem, 6vw, 4.1rem);
+      font-weight: 780;
+      line-height: 1.04;
+      letter-spacing: -0.04em;
     }
 
-    .subtitle {
-      margin: 0 0 24px;
-      font-size: 1.1rem;
+    .grad {
+      background: linear-gradient(120deg, var(--accent) 10%, var(--indigo) 90%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .hero-sub {
+      margin: 0 auto 32px;
+      max-width: 600px;
+      font-size: clamp(1.02rem, 2vw, 1.18rem);
       color: var(--muted);
-      max-width: 640px;
+      line-height: 1.6;
     }
 
-    .actions {
+    .hero-actions {
       display: flex;
+      justify-content: center;
       flex-wrap: wrap;
       gap: 12px;
+      margin-bottom: 52px;
     }
 
     .btn {
-      display: inline-block;
-      padding: 10px 18px;
-      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 22px;
+      border-radius: 10px;
+      font-size: 0.94rem;
       font-weight: 600;
-      font-size: 0.95rem;
       text-decoration: none;
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elev);
       color: var(--text);
-      background: var(--surface);
+      transition: transform 150ms ease, border-color 150ms ease, opacity 150ms ease;
     }
+
+    .btn:hover { transform: translateY(-1px); border-color: var(--accent-border); }
 
     .btn-primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: var(--accent-fg);
+      background: linear-gradient(135deg, var(--accent), #14b8a6);
+      border-color: transparent;
+      color: var(--btn-fg);
+      box-shadow: 0 10px 30px -12px var(--glow-a);
     }
 
-    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-primary:hover { opacity: 0.93; border-color: transparent; }
 
-    section {
-      padding: 40px 0;
-      border-bottom: 1px solid var(--border);
+    /* Stats bar */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--bg-elev);
+      overflow: hidden;
+    }
+
+    .stat {
+      padding: 20px 18px;
+      border-right: 1px solid var(--border);
+      text-align: center;
+    }
+
+    .stat:last-child { border-right: 0; }
+
+    .stat-val {
+      font-size: 1.55rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+
+    .stat-lbl {
+      margin-top: 4px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    /* Sections */
+    section { padding: 72px 0; }
+
+    .sec-head {
+      max-width: 640px;
+      margin-bottom: 32px;
+    }
+
+    .sec-eyebrow {
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 10px;
     }
 
     h2 {
-      margin: 0 0 8px;
-      font-size: 1.45rem;
-      letter-spacing: -0.015em;
+      margin: 0 0 10px;
+      font-size: clamp(1.65rem, 3.2vw, 2.25rem);
+      font-weight: 740;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
     }
 
-    .lead {
-      margin: 0 0 20px;
+    .sec-lead {
+      margin: 0;
       color: var(--muted);
-    }
-
-    .grid-3 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 14px;
-      margin-top: 20px;
-    }
-
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px 18px;
-    }
-
-    .card h3 {
-      margin: 0 0 6px;
       font-size: 1rem;
     }
 
-    .card p {
-      margin: 0;
-      font-size: 0.92rem;
+    /* Live PR Showcase */
+    .showcase-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .window {
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      background: var(--bg-elev);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .win-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 16px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(128, 128, 128, 0.05);
+      font-size: 0.8rem;
       color: var(--muted);
     }
 
-    .review-box {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
+    .win-file {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-soft);
+      font-weight: 500;
+      min-width: 0;
       overflow: hidden;
-      margin-bottom: 16px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
-    .review-head {
+    .win-dots {
+      display: inline-flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .win-dots span {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--border-strong);
+    }
+
+    .diff-lines {
+      font-size: 0.82rem;
+      line-height: 1.7;
+      overflow-x: auto;
+    }
+
+    .dline {
+      display: grid;
+      grid-template-columns: 44px 1fr;
+      white-space: pre;
+    }
+
+    .dnum {
+      padding: 0 10px;
+      text-align: right;
+      color: var(--muted);
+      user-select: none;
+      border-right: 1px solid var(--border);
+    }
+
+    .dcode { padding: 0 14px; color: var(--text-soft); }
+
+    .dline.is-add { background: var(--add-bg); }
+    .dline.is-add .dnum { background: var(--add-num); color: var(--add-fg); }
+
+    .inline-thread {
+      margin: 12px 14px 16px;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      background: var(--bg-card);
+      overflow: hidden;
+    }
+
+    .thread-head {
       padding: 10px 14px;
-      background: var(--surface-alt);
       border-bottom: 1px solid var(--border);
-      font-size: 0.85rem;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       display: flex;
+      align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 8px;
+      font-size: 0.82rem;
     }
 
-    .review-body {
-      padding: 14px;
-      font-size: 0.94rem;
+    .bot-id {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
     }
 
-    .badge-high {
-      display: inline-block;
-      padding: 2px 7px;
-      border-radius: 5px;
-      background: var(--badge-high-bg);
-      color: var(--badge-high-fg);
+    .bot-badge {
+      font-size: 0.68rem;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      color: var(--muted);
+    }
+
+    .sev-high {
+      font-size: 0.7rem;
       font-weight: 700;
-      font-size: 0.78rem;
-      letter-spacing: 0.03em;
+      letter-spacing: 0.04em;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--badge-high-bg);
+      border: 1px solid var(--badge-high-border);
+      color: var(--badge-high-fg);
     }
 
-    .suggestion {
-      margin-top: 10px;
+    .thread-body {
+      padding: 13px 14px 14px;
+      font-size: 0.89rem;
+      color: var(--text-soft);
+    }
+
+    .thread-body p { margin: 0 0 12px; }
+
+    .suggest-card {
       border: 1px solid var(--border);
-      border-radius: 6px;
+      border-radius: 9px;
       overflow: hidden;
     }
 
-    .suggestion-label {
-      padding: 5px 10px;
-      font-size: 0.78rem;
+    .suggest-head {
+      padding: 6px 11px;
+      font-size: 0.75rem;
+      font-weight: 600;
       color: var(--muted);
-      background: var(--surface-alt);
+      background: rgba(128, 128, 128, 0.06);
       border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
     }
 
-    .suggestion pre {
-      margin: 0;
-      padding: 10px;
+    .suggest-diff {
+      font-size: 0.8rem;
+      line-height: 1.65;
+      overflow-x: auto;
+    }
+
+    .s-del {
+      display: block;
+      padding: 2px 12px;
+      background: var(--del-bg);
+      color: var(--del-fg);
+      white-space: pre;
+    }
+
+    .s-add {
+      display: block;
+      padding: 2px 12px;
       background: var(--add-bg);
       color: var(--add-fg);
-      border-radius: 0;
+      white-space: pre;
+    }
+
+    .suggest-foot {
+      padding: 7px 11px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      background: rgba(128, 128, 128, 0.03);
+    }
+
+    .fake-btn {
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      color: var(--text-soft);
+      background: var(--bg-elev);
+    }
+
+    /* Summary Card */
+    .summary-card {
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      background: var(--bg-elev);
+      overflow: hidden;
+    }
+
+    .summary-body { padding: 16px; }
+
+    .summary-body h3 {
+      margin: 0 0 14px;
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .kv {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--border);
       font-size: 0.86rem;
+    }
+
+    .kv:last-of-type { border-bottom: 0; }
+    .kv-k { color: var(--muted); }
+    .kv-v { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+    .verified-chip {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 9px;
+      background: var(--badge-ok-bg);
+      color: var(--badge-ok-fg);
+      font-size: 0.81rem;
+      font-weight: 600;
+    }
+
+    /* Bento Grid */
+    .bento {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+
+    .b-card {
+      padding: 22px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      transition: border-color 160ms ease, transform 160ms ease;
+    }
+
+    .b-card:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-2px);
+    }
+
+    .b-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      margin-bottom: 14px;
+    }
+
+    .b-card h3 {
+      margin: 0 0 6px;
+      font-size: 0.98rem;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+
+    .b-card p {
+      margin: 0;
+      font-size: 0.88rem;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .b-card code {
+      font-size: 0.82em;
+      color: var(--text-soft);
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(128, 128, 128, 0.12);
+    }
+
+    /* Pure-CSS Interactive Quickstart Tabs */
+    .tabs {
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      background: var(--bg-elev);
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .tabs input[type="radio"] {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .tab-bar {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 10px;
+      background: rgba(128, 128, 128, 0.08);
+      border: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+
+    .tab-bar label {
+      cursor: pointer;
+      padding: 8px 14px;
+      border-radius: 7px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--muted);
+      transition: background 140ms ease, color 140ms ease;
+    }
+
+    #tab-cli:checked ~ .tab-bar label[for="tab-cli"],
+    #tab-action:checked ~ .tab-bar label[for="tab-action"],
+    #tab-worker:checked ~ .tab-bar label[for="tab-worker"] {
+      background: var(--bg-card);
+      color: var(--text);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+    }
+
+    .tab-panel { display: none; }
+
+    #tab-cli:checked ~ .panel-cli,
+    #tab-action:checked ~ .panel-action,
+    #tab-worker:checked ~ .panel-worker {
+      display: block;
+    }
+
+    .tab-desc {
+      margin: 0 0 12px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    pre.codeblock {
+      margin: 0;
+      padding: 16px 18px;
+      border-radius: 10px;
+      background: var(--bg-code);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      overflow-x: auto;
+      font-size: 0.84rem;
+      line-height: 1.65;
+    }
+
+    .t-cm { color: var(--tok-cm); }
+    .t-kw { color: var(--tok-kw); }
+    .t-fn { color: var(--tok-fn); }
+    .t-str { color: var(--tok-str); }
+    .t-num { color: var(--tok-num); }
+
+    .tab-foot {
+      margin-top: 14px;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    .tab-foot a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .tab-foot a:hover { text-decoration: underline; }
+
+    /* Telemetry Table */
+    .table-wrap {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--bg-elev);
+      overflow-x: auto;
     }
 
     table {
       width: 100%;
       border-collapse: collapse;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      overflow: hidden;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
+      min-width: 620px;
     }
 
     th, td {
-      padding: 9px 12px;
+      padding: 12px 16px;
       border-bottom: 1px solid var(--border);
       text-align: left;
     }
 
     th {
-      background: var(--surface-alt);
-      font-weight: 600;
-      font-size: 0.82rem;
+      font-size: 0.74rem;
+      font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.03em;
+      letter-spacing: 0.06em;
       color: var(--muted);
+      background: rgba(128, 128, 128, 0.04);
     }
 
     tr:last-child td { border-bottom: 0; }
+    td code { font-size: 0.82rem; color: var(--text-soft); }
 
-    code, pre {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    }
-
-    pre {
-      margin: 10px 0 0;
-      padding: 12px 14px;
-      background: var(--code-bg);
-      color: var(--code-fg);
-      border-radius: 8px;
-      overflow-x: auto;
-      font-size: 0.84rem;
-      line-height: 1.5;
-    }
-
-    details {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
+    .callout {
+      margin-top: 18px;
       padding: 14px 16px;
-      margin-bottom: 12px;
-    }
-
-    summary {
-      cursor: pointer;
-      font-weight: 600;
-      font-size: 0.98rem;
-    }
-
-    .note {
-      margin-top: 16px;
-      padding: 12px 14px;
-      border-left: 3px solid var(--warn-border);
+      border-radius: 10px;
+      border: 1px solid var(--warn-border);
       background: var(--warn-bg);
       color: var(--warn-fg);
-      border-radius: 0 6px 6px 0;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
+      line-height: 1.55;
     }
 
-    .meta-link {
-      font-size: 0.9rem;
-      color: var(--accent);
-      text-decoration: none;
-      font-weight: 600;
-    }
-
-    .meta-link:hover { text-decoration: underline; }
-
+    /* Footer */
     footer {
-      padding: 28px 0 48px;
-      font-size: 0.88rem;
+      border-top: 1px solid var(--border);
+      padding: 32px 0 48px;
+      font-size: 0.86rem;
       color: var(--muted);
+    }
+
+    .foot-inner {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 16px;
     }
 
-    footer a {
-      color: var(--accent);
+    .foot-links {
+      display: flex;
+      gap: 20px;
+    }
+
+    .foot-links a {
       text-decoration: none;
+      transition: color 140ms ease;
     }
 
-    footer a:hover { text-decoration: underline; }
+    .foot-links a:hover { color: var(--text); }
+
+    @media (max-width: 860px) {
+      .showcase-grid { grid-template-columns: 1fr; }
+      .bento { grid-template-columns: repeat(2, 1fr); }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .stat:nth-child(2) { border-right: 0; }
+      .stat:nth-child(1), .stat:nth-child(2) { border-bottom: 1px solid var(--border); }
+      .nav-links { display: none; }
+    }
+
+    @media (max-width: 560px) {
+      .hero { padding: 52px 0 32px; }
+      section { padding: 52px 0; }
+      .bento { grid-template-columns: 1fr; }
+      .stats { grid-template-columns: 1fr; }
+      .stat { border-right: 0; border-bottom: 1px solid var(--border); }
+      .stat:last-child { border-bottom: 0; }
+    }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header>
-      <span class="eyebrow">MIT License &middot; Open Source &middot; BYOK</span>
-      <h1>DiffHound</h1>
-      <p class="subtitle">
-        A minimal, clean-room AI code reviewer that runs for <strong>$0</strong> hosting — locally via CLI, in GitHub Actions, or as a self-hosted Cloudflare Worker GitHub App.
+  <nav class="nav" aria-label="Primary">
+    <div class="nav-inner">
+      <a class="brand" href="#">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+            <path d="m9 11 1.5 1.5L13.5 9"></path>
+          </svg>
+        </span>
+        DiffHound
+      </a>
+      <div class="nav-links">
+        <a href="#preview">Live Preview</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#quickstart">Quickstart</a>
+        <a href="#telemetry">Telemetry</a>
+      </div>
+      <a class="nav-cta" href="https://github.com/Xat01/diffhound">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.02 1.76 2.69 1.25 3.34.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18a10.9 10.9 0 0 1 5.76 0c2.19-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.75.11 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.39-5.25 5.67.41.35.78 1.05.78 2.12 0 1.53-.01 2.76-.01 3.14 0 .31.21.67.8.55A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"></path>
+        </svg>
+        GitHub
+      </a>
+    </div>
+  </nav>
+
+  <main class="wrap">
+    <header class="hero">
+      <div class="pill">
+        <span class="pill-dot" aria-hidden="true"></span>
+        MIT Open Source &middot; 2 Runtime Deps &middot; $0 Hosting
+      </div>
+      <h1>AI code review<br /><span class="grad">without the seat tax.</span></h1>
+      <p class="hero-sub">
+        A clean-room, open-source reviewer that posts high-signal inline PR suggestions and concise summaries — locally, on GitHub Actions, or as a self-hosted Cloudflare Worker App.
       </p>
-      <div class="actions">
-        <a class="btn btn-primary" href="https://github.com/Xat01/diffhound">View on GitHub</a>
-        <a class="btn" href="https://github.com/Xat01/diffhound#readme">Read Full Setup Docs</a>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#quickstart">Get Started</a>
+        <a class="btn" href="https://github.com/Xat01/diffhound">
+          View Source
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path>
+          </svg>
+        </a>
       </div>
 
-      <div class="grid-3">
-        <div class="card">
-          <h3>High-signal reviews</h3>
-          <p>Flags concrete bugs, logic errors, and security risks only. Strict JSON schema, confidence floor (<code>0.7</code>), and hard finding cap (<code>10</code>).</p>
+      <div class="stats" aria-label="Key metrics">
+        <div class="stat">
+          <div class="stat-val">2.4 s</div>
+          <div class="stat-lbl">End-to-end live review*</div>
         </div>
-        <div class="card">
-          <h3>2 runtime dependencies</h3>
-          <p>Just <code>@google/genai</code> and <code>zod</code>. Native <code>fetch</code>, Web Crypto HMAC, and Node built-ins everywhere else.</p>
+        <div class="stat">
+          <div class="stat-val">426 ms</div>
+          <div class="stat-lbl">SHA-dedup skip (0 tokens)</div>
         </div>
-        <div class="card">
-          <h3>Zero-infra or 1-click App</h3>
-          <p>Start locally, drop a workflow in one repo, or self-host a stateless Worker with zero DB, KV, or Queues.</p>
+        <div class="stat">
+          <div class="stat-val">2</div>
+          <div class="stat-lbl">Runtime dependencies</div>
+        </div>
+        <div class="stat">
+          <div class="stat-val">$0</div>
+          <div class="stat-lbl">Hosting &amp; MIT license</div>
         </div>
       </div>
     </header>
 
-    <main>
-      <section id="output">
-        <h2>Verified Live PR Output</h2>
-        <p class="lead">
-          Captured from a live smoke test run by the DiffHound GitHub App (<code>gemini-3.5-flash-lite</code>, <code>side: RIGHT</code>, zero GitHub <code>422</code> errors):
+    <section id="preview">
+      <div class="sec-head">
+        <div class="sec-eyebrow">Live-Verified Output</div>
+        <h2>Inline suggestions that actually land.</h2>
+        <p class="sec-lead">
+          Captured directly from a live smoke test run by DiffHound&rsquo;s GitHub App using <code>gemini-3.5-flash-lite</code> — contiguous same-hunk mapping with zero GitHub <code>422</code> errors.
         </p>
+      </div>
 
-        <div class="review-box">
-          <div class="review-head">
-            <span><strong>diffhound[bot]</strong> &middot; <code>tests/_diffhound_inline_smoke.py:8</code></span>
-            <span>side: RIGHT</span>
+      <div class="showcase-grid">
+        <div class="window">
+          <div class="win-bar">
+            <span class="win-file mono">
+              <span class="win-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+              tests/_diffhound_inline_smoke.py
+            </span>
+            <span class="mono">+13 &minus;0 &middot; RIGHT</span>
           </div>
-          <div class="review-body">
-            <p style="margin:0 0 8px;">
-              <span class="badge-high">HIGH</span>
-              <span style="color:var(--muted);font-size:0.86rem;">(confidence: 0.99)</span>
-            </p>
-            <p style="margin:0;">
-              SQL injection vulnerability: using f-string interpolation to insert untrusted input &lsquo;username&rsquo; directly into the SQL query string.
-            </p>
-            <div class="suggestion">
-              <div class="suggestion-label">Suggested change</div>
-              <pre><code>cursor.execute("SELECT id FROM users WHERE username = ?", (username,))</code></pre>
+          <div class="diff-lines mono">
+            <div class="dline is-add"><span class="dnum">6</span><span class="dcode"><span class="t-kw">def</span> <span class="t-fn">lookup_user</span>(db_path: str, username: str) -&gt; list[tuple[str]]:</span></div>
+            <div class="dline is-add"><span class="dnum">7</span><span class="dcode">    conn = sqlite3.connect(db_path)</span></div>
+            <div class="dline is-add"><span class="dnum">8</span><span class="dcode">    cursor = conn.execute(f<span class="t-str">"SELECT id FROM users WHERE username = '{username}'"</span>)</span></div>
+            <div class="dline is-add"><span class="dnum">9</span><span class="dcode">    <span class="t-kw">return</span> cursor.fetchall()</span></div>
+          </div>
+
+          <div class="inline-thread">
+            <div class="thread-head">
+              <span class="bot-id">
+                diffhound
+                <span class="bot-badge">bot</span>
+                <span style="color:var(--muted);font-weight:400;">on line 8</span>
+              </span>
+              <span style="display:inline-flex;align-items:center;gap:8px;">
+                <span class="sev-high">HIGH</span>
+                <span class="mono" style="font-size:0.76rem;color:var(--muted);">0.99 conf</span>
+              </span>
+            </div>
+            <div class="thread-body">
+              <p>SQL injection vulnerability: using f-string interpolation to insert untrusted input &lsquo;username&rsquo; directly into the SQL query string.</p>
+              <div class="suggest-card">
+                <div class="suggest-head">
+                  <span>Suggested change</span>
+                  <span class="mono">GitHub suggestion block</span>
+                </div>
+                <div class="suggest-diff mono">
+                  <span class="s-del">-     cursor = conn.execute(f"SELECT id FROM users WHERE username = '{username}'")</span>
+                  <span class="s-add">+ cursor.execute("SELECT id FROM users WHERE username = ?", (username,))</span>
+                </div>
+                <div class="suggest-foot">
+                  <span class="fake-btn">Commit suggestion</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
 
-        <table aria-label="Observed live telemetry">
+        <aside class="summary-card" aria-label="Review summary">
+          <div class="win-bar">
+            <span class="win-file">DiffHound Review Summary</span>
+            <span class="mono">b1d09ae</span>
+          </div>
+          <div class="summary-body">
+            <h3>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 11l3 3L22 4"></path>
+                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+              </svg>
+              Deterministic PR Stats
+            </h3>
+            <div class="kv"><span class="kv-k">Model</span><span class="kv-v mono">gemini-3.5-flash-lite</span></div>
+            <div class="kv"><span class="kv-k">Files Included / Skipped</span><span class="kv-v">1 / 0</span></div>
+            <div class="kv"><span class="kv-k">Changed Lines</span><span class="kv-v">13</span></div>
+            <div class="kv"><span class="kv-k">Est. Input Tokens</span><span class="kv-v">~141</span></div>
+            <div class="kv"><span class="kv-k">Findings (Inline / Summary)</span><span class="kv-v">1 (1 / 0)</span></div>
+            <div class="kv"><span class="kv-k">Severity</span><span class="kv-v">high: 1</span></div>
+            <div class="verified-chip">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+              Verified live &middot; 0 GitHub 422 errors
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="architecture">
+      <div class="sec-head">
+        <div class="sec-eyebrow">Architecture</div>
+        <h2>Engineered to stay fast, cheap, and quiet.</h2>
+        <p class="sec-lead">
+          No database, no message broker, no SaaS lock-in. Every feature is strictly budgeted to avoid nitpick spam and surprise bills.
+        </p>
+      </div>
+
+      <div class="bento">
+        <div class="b-card">
+          <div class="b-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+          </div>
+          <h3>422-Safe Hunk Mapping</h3>
+          <p>Validates every line of <code>startLine..endLine</code> contiguously inside a single hunk on <code>side: 'RIGHT'</code>; routes anything else to summary fallback.</p>
+        </div>
+        <div class="b-card">
+          <div class="b-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+          </div>
+          <h3>Zero-Bloat Core</h3>
+          <p>Only <code>@google/genai</code> and <code>zod</code> at runtime. Native <code>fetch</code>, Web Crypto HMAC, and streaming byte caps replace heavy SDKs.</p>
+        </div>
+        <div class="b-card">
+          <div class="b-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="9" x2="20" y2="9"></line><line x1="4" y1="15" x2="20" y2="15"></line><line x1="10" y1="3" x2="8" y2="21"></line><line x1="16" y1="3" x2="14" y2="21"></line></svg>
+          </div>
+          <h3>Hard Resource Caps</h3>
+          <p>Skips lockfiles and binaries automatically; caps runs at <code>10</code> files, <code>500</code> lines, <code>12k</code> input tokens, and <code>0.7</code> confidence.</p>
+        </div>
+        <div class="b-card">
+          <div class="b-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+          </div>
+          <h3>Prompt-Injection Isolated</h3>
+          <p>Wraps diffs inside <code>&lt;untrusted_diff&gt;</code> delimiters, gives the model zero shell or write tools, and validates output with Zod.</p>
+        </div>
+        <div class="b-card">
+          <div class="b-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+          </div>
+          <h3>Idempotent SHA Tracking</h3>
+          <p>Stores <code>&lt;!-- diffhound:sha:... --&gt;</code> in a single summary comment — repeat runs skip diff fetching and spend <code>0</code> LLM tokens.</p>
+        </div>
+        <div class="b-card">
+          <div class="b-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="3"></circle><circle cx="6" cy="6" r="3"></circle><path d="M6 21V9a9 9 0 0 0 9 9"></path></svg>
+          </div>
+          <h3>BYOK &amp; Fork-Safe</h3>
+          <p>Fetches diffs via REST API only — never checks out untrusted fork code under <code>pull_request_target</code>. Action mode exits <code>0</code> if secrets are absent on forks.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="quickstart">
+      <div class="sec-head">
+        <div class="sec-eyebrow">Quickstart</div>
+        <h2>Run it your way in two minutes.</h2>
+        <p class="sec-lead">
+          One shared TypeScript engine powers all three surfaces. Switch tabs below for the minimal setup.
+        </p>
+      </div>
+
+      <div class="tabs">
+        <input type="radio" name="qs" id="tab-cli" checked />
+        <input type="radio" name="qs" id="tab-action" />
+        <input type="radio" name="qs" id="tab-worker" />
+
+        <div class="tab-bar" role="tablist" aria-label="Deployment mode">
+          <label for="tab-cli" role="tab">Local CLI</label>
+          <label for="tab-action" role="tab">GitHub Action</label>
+          <label for="tab-worker" role="tab">Cloudflare Worker App</label>
+        </div>
+
+        <div class="tab-panel panel-cli">
+          <p class="tab-desc">Review staged changes locally before you even push a branch.</p>
+          <pre class="codeblock"><code><span class="t-cm"># Clone &amp; build once</span>
+git clone https://github.com/Xat01/diffhound &amp;&amp; cd diffhound
+npm install &amp;&amp; npm run build
+
+<span class="t-cm"># Review staged edits (or use --dry-run for 0 API calls)</span>
+<span class="t-kw">export</span> GEMINI_API_KEY=<span class="t-str">"your-google-ai-studio-key"</span>
+node dist/src/cli.js review --staged</code></pre>
+        </div>
+
+        <div class="tab-panel panel-action">
+          <p class="tab-desc">Zero hosting. Runs directly on GitHub&rsquo;s free Action runners inside <code>.github/workflows/diffhound.yml</code>.</p>
+          <pre class="codeblock"><code><span class="t-kw">on</span>:
+  <span class="t-fn">pull_request</span>:
+    types: [opened, synchronize, reopened]
+
+<span class="t-kw">permissions</span>:
+  contents: read
+  pull-requests: write
+
+<span class="t-kw">jobs</span>:
+  <span class="t-fn">review</span>:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: Xat01/diffhound@main
+        with:
+          gemini-api-key: <span class="t-str">${{ secrets.GEMINI_API_KEY }}</span></code></pre>
+        </div>
+
+        <div class="tab-panel panel-worker">
+          <p class="tab-desc">Install once on all your repos with zero workflow files. Point your GitHub App webhook at <code>https://&lt;your-worker&gt;.workers.dev/webhooks/github</code>.</p>
+          <pre class="codeblock"><code><span class="t-cm"># Upload the 4 encrypted Worker secrets (zero bindings or DB)</span>
+npx wrangler secret put GITHUB_APP_ID
+npx wrangler secret put GITHUB_APP_PRIVATE_KEY
+npx wrangler secret put GITHUB_WEBHOOK_SECRET
+npx wrangler secret put GEMINI_API_KEY
+
+<span class="t-cm"># Deploy to Cloudflare Workers Free plan</span>
+npx wrangler deploy</code></pre>
+        </div>
+
+        <p class="tab-foot">
+          Need the full permissions list, flags, or resource caps?
+          <a href="https://github.com/Xat01/diffhound#readme">Read the full README on GitHub &rarr;</a>
+        </p>
+      </div>
+    </section>
+
+    <section id="telemetry">
+      <div class="sec-head">
+        <div class="sec-eyebrow">Real Numbers</div>
+        <h2>Observed telemetry &amp; honest limits.</h2>
+        <p class="sec-lead">
+          *Every metric on this page comes from real live runs against the deployed Cloudflare Worker — no synthetic benchmarks.
+        </p>
+      </div>
+
+      <div class="table-wrap">
+        <table>
           <thead>
             <tr>
               <th>Run Type</th>
               <th>Model</th>
               <th>Diff Size</th>
               <th>Duration</th>
-              <th>Observed Result</th>
+              <th>Result</th>
             </tr>
           </thead>
           <tbody>
@@ -393,7 +1120,7 @@
               <td>Summary posted (0 findings)</td>
             </tr>
             <tr>
-              <td>Duplicate redelivery (SHA match)</td>
+              <td>Duplicate redelivery</td>
               <td><code>gemini-3.5-flash-lite</code></td>
               <td>Skipped via <code>sha</code> marker</td>
               <td>426 ms (<code>cpuTime: 3 ms</code>)</td>
@@ -408,63 +1135,23 @@
             </tr>
           </tbody>
         </table>
+      </div>
 
-        <div class="note">
-          <strong>Honest limits &amp; model note:</strong> The repo default model in code is <code>gemini-4-hydrogen</code>; the live Worker telemetry above used <code>DIFFHOUND_MODEL=gemini-3.5-flash-lite</code> because default reasoning latency exceeded Cloudflare Workers&rsquo; 30 s <code>ctx.waitUntil()</code> window. The Workers Free plan also has a <code>10 ms</code> CPU limit (the <code>15 ms</code> burst above succeeded, though larger diffs risk CPU termination). Avoid installing a self-hosted App with your own API key on public repos where external fork PRs can spend your quota.
-        </div>
-      </section>
+      <div class="callout">
+        <strong>Production caveats worth knowing:</strong> The repo default model in code is <code>gemini-4-hydrogen</code>; live Worker telemetry above used <code>DIFFHOUND_MODEL=gemini-3.5-flash-lite</code> because default reasoning latency exceeded Cloudflare Workers&rsquo; <code>30 s</code> <code>ctx.waitUntil()</code> window. The Workers Free plan also enforces a <code>10 ms</code> CPU limit (the <code>15 ms</code> burst above succeeded, though larger diffs risk CPU termination). Avoid installing a self-hosted App with your own API key on public repos where external fork PRs can spend your quota.
+      </div>
+    </section>
+  </main>
 
-      <section id="quickstart">
-        <h2>Quickstart</h2>
-        <p class="lead">
-          Three minimal ways to run DiffHound. Full permissions, flags, and secret setup live in the
-          <a class="meta-link" href="https://github.com/Xat01/diffhound#readme">README</a>.
-        </p>
-
-        <details open>
-          <summary>1. Local CLI (pre-push review)</summary>
-          <pre><code>npm install &amp;&amp; npm run build
-export GEMINI_API_KEY="your-key"
-node dist/src/cli.js review --staged</code></pre>
-        </details>
-
-        <details>
-          <summary>2. GitHub Action ($0 runner, no hosting)</summary>
-          <pre><code>on:
-  pull_request:
-    types: [opened, synchronize, reopened]
-permissions:
-  contents: read
-  pull-requests: write
-jobs:
-  review:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: Xat01/diffhound@main
-        with:
-          gemini-api-key: ${{ secrets.GEMINI_API_KEY }}</code></pre>
-        </details>
-
-        <details>
-          <summary>3. Self-Hosted GitHub App (Cloudflare Workers)</summary>
-          <pre><code># Point your GitHub App Webhook URL at https://&lt;your-worker&gt;.workers.dev/webhooks/github
-npx wrangler secret put GITHUB_APP_ID
-npx wrangler secret put GITHUB_APP_PRIVATE_KEY
-npx wrangler secret put GITHUB_WEBHOOK_SECRET
-npx wrangler secret put GEMINI_API_KEY
-npx wrangler deploy</code></pre>
-        </details>
-      </section>
-    </main>
-
-    <footer>
+  <footer>
+    <div class="wrap foot-inner">
       <span>DiffHound &middot; Clean-room open source &middot; MIT License</span>
-      <span>
+      <div class="foot-links">
         <a href="https://github.com/Xat01/diffhound">GitHub</a>
-        &middot;
-        <a href="https://github.com/Xat01/diffhound#readme">README</a>
-      </span>
-    </footer>
-  </div>
+        <a href="https://github.com/Xat01/diffhound#readme">Documentation</a>
+        <a href="https://github.com/Xat01/diffhound/blob/main/action.yml">action.yml</a>
+      </div>
+    </div>
+  </footer>
 </body>
 </html>
