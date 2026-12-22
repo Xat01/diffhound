@@ -1,136 +1,177 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>DiffHound — AI code review without the seat tax</title>
-  <meta name="description" content="Free, open-source AI code reviewer. High-signal inline PR reviews via Local CLI, GitHub Action, or a self-hosted Cloudflare Worker GitHub App." />
+  <meta name="description" content="Free, open-source AI code reviewer. Interactive PR review simulator, live token budget estimator, and $0 setup guides for CLI, GitHub Action, and Cloudflare Workers." />
   <style>
-    :root {
-      color-scheme: dark light;
+    :root,
+    html[data-theme="dark"] {
+      color-scheme: dark;
       --bg: #05070d;
       --bg-elev: #0b101d;
-      --bg-card: #0e1424;
-      --bg-code: #070a14;
-      --border: rgba(255, 255, 255, 0.085);
+      --bg-card: #0e1526;
+      --bg-glass: rgba(11, 16, 29, 0.72);
+      --bg-code: #060913;
+      --border: rgba(255, 255, 255, 0.08);
       --border-strong: rgba(255, 255, 255, 0.16);
       --text: #f1f5f9;
       --text-soft: #cbd5e1;
       --muted: #8b9bb4;
       --accent: #2dd4bf;
-      --accent-soft: rgba(45, 212, 191, 0.12);
-      --accent-border: rgba(45, 212, 191, 0.28);
-      --indigo: #818cf8;
+      --accent-2: #818cf8;
+      --accent-soft: rgba(45, 212, 191, 0.11);
+      --accent-border: rgba(45, 212, 191, 0.3);
+      --spot: rgba(45, 212, 191, 0.14);
+      --dot: rgba(148, 163, 184, 0.12);
       --btn-fg: #031917;
-      --glow-a: rgba(45, 212, 191, 0.16);
-      --glow-b: rgba(129, 140, 248, 0.14);
-      --nav-bg: rgba(5, 7, 13, 0.72);
+      --glow-a: rgba(45, 212, 191, 0.18);
+      --glow-b: rgba(129, 140, 248, 0.16);
+      --nav-bg: rgba(5, 7, 13, 0.74);
       --del-bg: rgba(244, 63, 94, 0.12);
-      --del-num: rgba(244, 63, 94, 0.2);
+      --del-num: rgba(244, 63, 94, 0.22);
       --del-fg: #fda4af;
       --add-bg: rgba(16, 185, 129, 0.12);
-      --add-num: rgba(16, 185, 129, 0.2);
+      --add-num: rgba(16, 185, 129, 0.22);
       --add-fg: #6ee7b7;
-      --badge-high-bg: rgba(244, 63, 94, 0.16);
-      --badge-high-border: rgba(244, 63, 94, 0.35);
-      --badge-high-fg: #fda4af;
-      --badge-ok-bg: rgba(16, 185, 129, 0.14);
-      --badge-ok-fg: #6ee7b7;
+      --sev-crit-bg: rgba(239, 68, 68, 0.18);
+      --sev-crit-fg: #fca5a5;
+      --sev-crit-bd: rgba(239, 68, 68, 0.42);
+      --sev-high-bg: rgba(249, 115, 22, 0.16);
+      --sev-high-fg: #fdba74;
+      --sev-high-bd: rgba(249, 115, 22, 0.38);
+      --ok-bg: rgba(16, 185, 129, 0.13);
+      --ok-bd: rgba(16, 185, 129, 0.34);
+      --ok-fg: #6ee7b7;
       --warn-bg: rgba(245, 158, 11, 0.08);
-      --warn-border: rgba(245, 158, 11, 0.32);
+      --warn-bd: rgba(245, 158, 11, 0.34);
       --warn-fg: #fcd34d;
-      --shadow: 0 24px 64px -24px rgba(0, 0, 0, 0.75);
+      --danger: #fb7185;
+      --shadow: 0 28px 70px -28px rgba(0, 0, 0, 0.85);
+      --shadow-sm: 0 6px 20px -10px rgba(0, 0, 0, 0.6);
       --tok-kw: #c084fc;
       --tok-fn: #60a5fa;
       --tok-str: #6ee7b7;
       --tok-cm: #64748b;
-      --tok-num: #fbbf24;
-      --max: 1080px;
-      --radius: 14px;
     }
 
-    @media (prefers-color-scheme: light) {
-      :root {
-        --bg: #f8fafc;
-        --bg-elev: #ffffff;
-        --bg-card: #ffffff;
-        --bg-code: #0f172a;
-        --border: rgba(15, 23, 42, 0.09);
-        --border-strong: rgba(15, 23, 42, 0.18);
-        --text: #0f172a;
-        --text-soft: #334155;
-        --muted: #52627a;
-        --accent: #0f766e;
-        --accent-soft: rgba(15, 118, 110, 0.08);
-        --accent-border: rgba(15, 118, 110, 0.24);
-        --indigo: #4f46e5;
-        --btn-fg: #ffffff;
-        --glow-a: rgba(20, 184, 166, 0.14);
-        --glow-b: rgba(99, 102, 241, 0.1);
-        --nav-bg: rgba(248, 250, 252, 0.78);
-        --del-bg: rgba(225, 29, 72, 0.09);
-        --del-num: rgba(225, 29, 72, 0.16);
-        --del-fg: #9f1239;
-        --add-bg: rgba(5, 150, 105, 0.09);
-        --add-num: rgba(5, 150, 105, 0.16);
-        --add-fg: #065f46;
-        --badge-high-bg: #ffe4e6;
-        --badge-high-border: #fda4af;
-        --badge-high-fg: #9f1239;
-        --badge-ok-bg: #d1fae5;
-        --badge-ok-fg: #065f46;
-        --warn-bg: #fffbeb;
-        --warn-border: #f59e0b;
-        --warn-fg: #78350f;
-        --shadow: 0 20px 50px -24px rgba(15, 23, 42, 0.18);
-      }
+    html[data-theme="light"] {
+      color-scheme: light;
+      --bg: #f8fafc;
+      --bg-elev: #ffffff;
+      --bg-card: #ffffff;
+      --bg-glass: rgba(255, 255, 255, 0.82);
+      --bg-code: #0f172a;
+      --border: rgba(15, 23, 42, 0.09);
+      --border-strong: rgba(15, 23, 42, 0.18);
+      --text: #0f172a;
+      --text-soft: #334155;
+      --muted: #52627a;
+      --accent: #0f766e;
+      --accent-2: #4f46e5;
+      --accent-soft: rgba(15, 118, 110, 0.08);
+      --accent-border: rgba(15, 118, 110, 0.28);
+      --spot: rgba(15, 118, 110, 0.1);
+      --dot: rgba(15, 23, 42, 0.07);
+      --btn-fg: #ffffff;
+      --glow-a: rgba(20, 184, 166, 0.14);
+      --glow-b: rgba(99, 102, 241, 0.11);
+      --nav-bg: rgba(248, 250, 252, 0.8);
+      --del-bg: rgba(225, 29, 72, 0.09);
+      --del-num: rgba(225, 29, 72, 0.16);
+      --del-fg: #9f1239;
+      --add-bg: rgba(5, 150, 105, 0.09);
+      --add-num: rgba(5, 150, 105, 0.17);
+      --add-fg: #065f46;
+      --sev-crit-bg: #fee2e2;
+      --sev-crit-fg: #991b1b;
+      --sev-crit-bd: #fca5a5;
+      --sev-high-bg: #ffedd5;
+      --sev-high-fg: #9a3412;
+      --sev-high-bd: #fdba74;
+      --ok-bg: #d1fae5;
+      --ok-bd: #6ee7b7;
+      --ok-fg: #065f46;
+      --warn-bg: #fffbeb;
+      --warn-bd: #f59e0b;
+      --warn-fg: #78350f;
+      --danger: #e11d48;
+      --shadow: 0 22px 54px -24px rgba(15, 23, 42, 0.16);
+      --shadow-sm: 0 6px 18px -10px rgba(15, 23, 42, 0.14);
     }
 
     *, *::before, *::after { box-sizing: border-box; }
-
     html { scroll-behavior: smooth; }
 
     body {
       margin: 0;
       font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
-      background:
-        radial-gradient(900px 480px at 50% -120px, var(--glow-a), transparent 70%),
-        radial-gradient(700px 420px at 85% 40px, var(--glow-b), transparent 65%),
-        var(--bg);
+      background-color: var(--bg);
       color: var(--text);
       line-height: 1.55;
       -webkit-font-smoothing: antialiased;
-      text-rendering: optimizeLegibility;
+      overflow-x: hidden;
     }
 
-    a { color: inherit; }
+    /* Subtle masked dot grid + aurora background */
+    .bg-grid {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background-image:
+        radial-gradient(960px 520px at 50% -120px, var(--glow-a), transparent 70%),
+        radial-gradient(760px 440px at 88% 80px, var(--glow-b), transparent 65%),
+        radial-gradient(var(--dot) 1px, transparent 1px);
+      background-size: auto, auto, 24px 24px;
+      mask-image: linear-gradient(to bottom, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.5) 55%, rgba(0,0,0,0.18) 100%);
+      -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.5) 55%, rgba(0,0,0,0.18) 100%);
+    }
 
     code, pre, .mono {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
     }
 
     .wrap {
-      max-width: var(--max);
+      max-width: 1120px;
       margin: 0 auto;
       padding: 0 24px;
     }
 
-    /* Navigation */
+    /* Scroll reveal */
+    .reveal {
+      opacity: 0;
+      transform: translateY(16px);
+      transition: opacity 520ms ease, transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .reveal.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    }
+
+    /* Sticky Glass Navbar */
     .nav {
       position: sticky;
       top: 0;
-      z-index: 40;
+      z-index: 50;
       background: var(--nav-bg);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
       border-bottom: 1px solid var(--border);
     }
 
     .nav-inner {
-      max-width: var(--max);
+      max-width: 1120px;
       margin: 0 auto;
       padding: 0 24px;
-      height: 60px;
+      height: 62px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -145,41 +186,63 @@
       font-size: 0.98rem;
       letter-spacing: -0.02em;
       text-decoration: none;
+      color: var(--text);
     }
 
     .brand-mark {
-      width: 28px;
-      height: 28px;
-      border-radius: 8px;
-      background: linear-gradient(135deg, var(--accent), var(--indigo));
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
       display: grid;
       place-items: center;
       color: #031917;
-      flex-shrink: 0;
+      box-shadow: 0 0 22px -4px var(--glow-a);
     }
 
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 24px;
-      font-size: 0.88rem;
+      gap: 22px;
+      font-size: 0.86rem;
       color: var(--muted);
     }
 
     .nav-links a {
       text-decoration: none;
+      color: var(--muted);
       transition: color 140ms ease;
     }
-
     .nav-links a:hover { color: var(--text); }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elev);
+      color: var(--text-soft);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: border-color 140ms ease, color 140ms ease, transform 140ms ease;
+    }
+    .icon-btn:hover { border-color: var(--accent-border); color: var(--text); transform: translateY(-1px); }
 
     .nav-cta {
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      padding: 7px 13px;
-      border-radius: 8px;
-      font-size: 0.85rem;
+      height: 34px;
+      padding: 0 13px;
+      border-radius: 9px;
+      font-size: 0.84rem;
       font-weight: 600;
       text-decoration: none;
       border: 1px solid var(--border-strong);
@@ -187,52 +250,54 @@
       color: var(--text);
       transition: border-color 140ms ease, transform 140ms ease;
     }
-
-    .nav-cta:hover {
-      border-color: var(--accent-border);
-      transform: translateY(-1px);
-    }
+    .nav-cta:hover { border-color: var(--accent-border); transform: translateY(-1px); }
 
     /* Hero */
     .hero {
-      padding: 76px 0 44px;
+      padding: 78px 0 42px;
       text-align: center;
     }
 
-    .pill {
+    .hero-pill {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      padding: 5px 13px;
+      gap: 9px;
+      padding: 6px 14px;
       border-radius: 999px;
       font-size: 0.78rem;
       font-weight: 600;
-      letter-spacing: 0.01em;
       color: var(--accent);
       background: var(--accent-soft);
       border: 1px solid var(--accent-border);
       margin-bottom: 24px;
     }
 
-    .pill-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 999px;
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
       background: var(--accent);
-      box-shadow: 0 0 10px var(--accent);
+      box-shadow: 0 0 0 0 var(--accent);
+      animation: pulse 2.2s infinite;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(45, 212, 191, 0.6); }
+      70% { box-shadow: 0 0 0 8px rgba(45, 212, 191, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(45, 212, 191, 0); }
     }
 
     h1 {
       margin: 0 auto 18px;
-      max-width: 780px;
-      font-size: clamp(2.45rem, 6vw, 4.1rem);
-      font-weight: 780;
-      line-height: 1.04;
-      letter-spacing: -0.04em;
+      max-width: 820px;
+      font-size: clamp(2.5rem, 6.2vw, 4.35rem);
+      font-weight: 800;
+      line-height: 1.03;
+      letter-spacing: -0.042em;
     }
 
     .grad {
-      background: linear-gradient(120deg, var(--accent) 10%, var(--indigo) 90%);
+      background: linear-gradient(115deg, var(--accent) 5%, var(--accent-2) 95%);
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
@@ -240,10 +305,9 @@
 
     .hero-sub {
       margin: 0 auto 32px;
-      max-width: 600px;
-      font-size: clamp(1.02rem, 2vw, 1.18rem);
+      max-width: 620px;
+      font-size: clamp(1rem, 2vw, 1.16rem);
       color: var(--muted);
-      line-height: 1.6;
     }
 
     .hero-actions {
@@ -257,179 +321,334 @@
     .btn {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 8px;
       padding: 12px 22px;
       border-radius: 10px;
-      font-size: 0.94rem;
+      font-size: 0.92rem;
       font-weight: 600;
       text-decoration: none;
       border: 1px solid var(--border-strong);
       background: var(--bg-elev);
       color: var(--text);
-      transition: transform 150ms ease, border-color 150ms ease, opacity 150ms ease;
+      cursor: pointer;
+      transition: transform 140ms ease, border-color 140ms ease, opacity 140ms ease, background 140ms ease;
     }
-
     .btn:hover { transform: translateY(-1px); border-color: var(--accent-border); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+
+    .btn-sm {
+      padding: 7px 13px;
+      font-size: 0.81rem;
+      border-radius: 8px;
+    }
 
     .btn-primary {
       background: linear-gradient(135deg, var(--accent), #14b8a6);
       border-color: transparent;
       color: var(--btn-fg);
-      box-shadow: 0 10px 30px -12px var(--glow-a);
+      box-shadow: 0 12px 32px -14px var(--glow-a);
     }
+    .btn-primary:hover { opacity: 0.92; border-color: transparent; }
 
-    .btn-primary:hover { opacity: 0.93; border-color: transparent; }
+    .btn-ok {
+      background: var(--ok-bg);
+      border-color: var(--ok-bd);
+      color: var(--ok-fg);
+    }
 
     /* Stats bar */
     .stats {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       border: 1px solid var(--border);
-      border-radius: var(--radius);
-      background: var(--bg-elev);
+      border-radius: 16px;
+      background: var(--bg-glass);
+      backdrop-filter: blur(12px);
       overflow: hidden;
+      box-shadow: var(--shadow-sm);
     }
 
     .stat {
-      padding: 20px 18px;
+      padding: 20px 16px;
       border-right: 1px solid var(--border);
       text-align: center;
     }
-
     .stat:last-child { border-right: 0; }
 
     .stat-val {
       font-size: 1.55rem;
-      font-weight: 700;
+      font-weight: 760;
       letter-spacing: -0.03em;
       font-variant-numeric: tabular-nums;
-      color: var(--text);
     }
 
     .stat-lbl {
-      margin-top: 4px;
-      font-size: 0.8rem;
+      margin-top: 3px;
+      font-size: 0.78rem;
       color: var(--muted);
     }
 
-    /* Sections */
+    /* Section chrome */
     section { padding: 72px 0; }
 
     .sec-head {
-      max-width: 640px;
-      margin-bottom: 32px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 28px;
     }
 
+    .sec-head-copy { max-width: 640px; }
+
     .sec-eyebrow {
-      font-size: 0.78rem;
-      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.76rem;
+      font-weight: 700;
       letter-spacing: 0.08em;
       text-transform: uppercase;
       color: var(--accent);
       margin-bottom: 10px;
     }
 
+    .sim-tag {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--accent-2);
+      border: 1px solid rgba(129, 140, 248, 0.35);
+      background: rgba(129, 140, 248, 0.1);
+    }
+
     h2 {
-      margin: 0 0 10px;
+      margin: 0 0 8px;
       font-size: clamp(1.65rem, 3.2vw, 2.25rem);
-      font-weight: 740;
-      letter-spacing: -0.03em;
-      line-height: 1.15;
+      font-weight: 760;
+      letter-spacing: -0.032em;
+      line-height: 1.14;
     }
 
     .sec-lead {
       margin: 0;
       color: var(--muted);
-      font-size: 1rem;
+      font-size: 0.98rem;
     }
 
-    /* Live PR Showcase */
-    .showcase-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-      gap: 20px;
-      align-items: start;
-    }
-
-    .window {
+    /* Interactive Playground */
+    .playground {
       border: 1px solid var(--border-strong);
-      border-radius: var(--radius);
+      border-radius: 18px;
       background: var(--bg-elev);
       box-shadow: var(--shadow);
       overflow: hidden;
     }
 
-    .win-bar {
+    .pg-toolbar {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(128, 128, 128, 0.04);
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 11px 16px;
+    }
+
+    .seg {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 3px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(128, 128, 128, 0.08);
+    }
+
+    .seg button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 0.81rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 140ms ease, color 140ms ease;
+    }
+
+    .seg button.is-active {
+      background: var(--bg-card);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .pg-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* 5-Stage Pipeline Stepper */
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
       border-bottom: 1px solid var(--border);
-      background: rgba(128, 128, 128, 0.05);
+      background: rgba(128, 128, 128, 0.02);
+    }
+
+    .stage {
+      padding: 12px 14px;
+      border-right: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      transition: background 200ms ease, color 200ms ease;
+    }
+    .stage:last-child { border-right: 0; }
+
+    .stage-idx {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      display: grid;
+      place-items: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .stage-meta {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
+      min-width: 0;
+    }
+    .stage-name { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .stage-sub { font-size: 0.7rem; opacity: 0.78; margin-top: 2px; }
+
+    .stage.is-running {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .stage.is-running .stage-idx {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: var(--btn-fg);
+    }
+
+    .stage.is-done {
+      color: var(--ok-fg);
+    }
+    .stage.is-done .stage-idx {
+      border-color: var(--ok-bd);
+      background: var(--ok-bg);
+      color: var(--ok-fg);
+    }
+
+    .stage.is-skip {
+      color: var(--accent-2);
+    }
+    .stage.is-skip .stage-idx {
+      border-color: rgba(129, 140, 248, 0.45);
+      background: rgba(129, 140, 248, 0.14);
+      color: var(--accent-2);
+    }
+
+    .pg-body {
+      display: grid;
+      grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    }
+
+    .pg-diff-pane {
+      border-right: 1px solid var(--border);
+      min-width: 0;
+    }
+
+    .file-header {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(128, 128, 128, 0.04);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
       font-size: 0.8rem;
       color: var(--muted);
     }
 
-    .win-file {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      color: var(--text-soft);
-      font-weight: 500;
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .win-dots {
-      display: inline-flex;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-
-    .win-dots span {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: var(--border-strong);
-    }
-
-    .diff-lines {
-      font-size: 0.82rem;
-      line-height: 1.7;
+    .diff-scroll {
       overflow-x: auto;
+      font-size: 0.82rem;
+      line-height: 1.72;
     }
 
-    .dline {
+    .drow {
       display: grid;
-      grid-template-columns: 44px 1fr;
+      grid-template-columns: 44px 20px 1fr;
       white-space: pre;
     }
-
-    .dnum {
-      padding: 0 10px;
+    .drow-num {
+      padding: 0 8px;
       text-align: right;
       color: var(--muted);
-      user-select: none;
       border-right: 1px solid var(--border);
+      user-select: none;
+    }
+    .drow-sig {
+      text-align: center;
+      color: var(--muted);
+      user-select: none;
+    }
+    .drow-code {
+      padding: 0 14px 0 4px;
+      color: var(--text-soft);
+    }
+    .drow.add { background: var(--add-bg); }
+    .drow.add .drow-num { background: var(--add-num); color: var(--add-fg); }
+    .drow.add .drow-sig { color: var(--add-fg); }
+    .drow.del { background: var(--del-bg); }
+    .drow.del .drow-num { background: var(--del-num); color: var(--del-fg); }
+    .drow.del .drow-sig { color: var(--del-fg); }
+    .drow.hit {
+      box-shadow: inset 3px 0 0 var(--accent);
     }
 
-    .dcode { padding: 0 14px; color: var(--text-soft); }
+    .thread-wrap { padding: 14px 16px 18px; }
 
-    .dline.is-add { background: var(--add-bg); }
-    .dline.is-add .dnum { background: var(--add-num); color: var(--add-fg); }
+    .thread-empty {
+      border: 1px dashed var(--border-strong);
+      border-radius: 12px;
+      padding: 18px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
 
-    .inline-thread {
-      margin: 12px 14px 16px;
+    .thread-card {
       border: 1px solid var(--border-strong);
       border-radius: 12px;
       background: var(--bg-card);
       overflow: hidden;
+      animation: popIn 240ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    .thread-head {
+    @keyframes popIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .thread-top {
       padding: 10px 14px;
       border-bottom: 1px solid var(--border);
       display: flex;
@@ -440,48 +659,38 @@
       font-size: 0.82rem;
     }
 
-    .bot-id {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-weight: 600;
-    }
-
-    .bot-badge {
+    .bot-tag {
       font-size: 0.68rem;
-      font-weight: 600;
       padding: 1px 6px;
       border-radius: 999px;
       border: 1px solid var(--border-strong);
       color: var(--muted);
+      margin-left: 5px;
     }
 
-    .sev-high {
+    .sev-pill {
       font-size: 0.7rem;
       font-weight: 700;
       letter-spacing: 0.04em;
       padding: 2px 8px;
       border-radius: 999px;
-      background: var(--badge-high-bg);
-      border: 1px solid var(--badge-high-border);
-      color: var(--badge-high-fg);
     }
+    .sev-CRITICAL { background: var(--sev-crit-bg); color: var(--sev-crit-fg); border: 1px solid var(--sev-crit-bd); }
+    .sev-HIGH { background: var(--sev-high-bg); color: var(--sev-high-fg); border: 1px solid var(--sev-high-bd); }
 
-    .thread-body {
-      padding: 13px 14px 14px;
-      font-size: 0.89rem;
+    .thread-content {
+      padding: 13px 14px;
+      font-size: 0.88rem;
       color: var(--text-soft);
     }
+    .thread-content p { margin: 0 0 12px; }
 
-    .thread-body p { margin: 0 0 12px; }
-
-    .suggest-card {
+    .suggest-box {
       border: 1px solid var(--border);
       border-radius: 9px;
       overflow: hidden;
     }
-
-    .suggest-head {
+    .suggest-hdr {
       padding: 6px 11px;
       font-size: 0.75rem;
       font-weight: 600;
@@ -490,95 +699,179 @@
       border-bottom: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
-      align-items: center;
     }
-
-    .suggest-diff {
+    .suggest-line {
+      display: block;
+      padding: 3px 12px;
       font-size: 0.8rem;
-      line-height: 1.65;
       overflow-x: auto;
-    }
-
-    .s-del {
-      display: block;
-      padding: 2px 12px;
-      background: var(--del-bg);
-      color: var(--del-fg);
       white-space: pre;
     }
+    .suggest-line.del { background: var(--del-bg); color: var(--del-fg); }
+    .suggest-line.add { background: var(--add-bg); color: var(--add-fg); }
 
-    .s-add {
-      display: block;
-      padding: 2px 12px;
-      background: var(--add-bg);
-      color: var(--add-fg);
-      white-space: pre;
-    }
-
-    .suggest-foot {
-      padding: 7px 11px;
+    .suggest-ftr {
+      padding: 8px 11px;
       border-top: 1px solid var(--border);
       display: flex;
-      justify-content: flex-end;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
       background: rgba(128, 128, 128, 0.03);
     }
 
-    .fake-btn {
-      font-size: 0.74rem;
-      font-weight: 600;
-      padding: 4px 10px;
-      border-radius: 6px;
-      border: 1px solid var(--border-strong);
-      color: var(--text-soft);
-      background: var(--bg-elev);
+    .pg-side {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
     }
 
-    /* Summary Card */
-    .summary-card {
-      border: 1px solid var(--border-strong);
-      border-radius: var(--radius);
-      background: var(--bg-elev);
-      overflow: hidden;
-    }
-
-    .summary-body { padding: 16px; }
-
-    .summary-body h3 {
-      margin: 0 0 14px;
-      font-size: 1rem;
+    .pg-side h3 {
+      margin: 0;
+      font-size: 0.96rem;
       display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 8px;
     }
 
+    .status-badge {
+      font-size: 0.71rem;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      color: var(--muted);
+    }
+    .status-badge.ok { background: var(--ok-bg); border-color: var(--ok-bd); color: var(--ok-fg); }
+    .status-badge.skip { background: rgba(129, 140, 248, 0.14); border-color: rgba(129, 140, 248, 0.4); color: var(--accent-2); }
+
+    .kv-list { border-top: 1px solid var(--border); }
     .kv {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       padding: 9px 0;
       border-bottom: 1px solid var(--border);
-      font-size: 0.86rem;
+      font-size: 0.84rem;
+    }
+    .kv-k { color: var(--muted); }
+    .kv-v { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+
+    .sim-log {
+      font-size: 0.77rem;
+      line-height: 1.55;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-code);
+      color: #94a3b8;
+      min-height: 76px;
+    }
+    .sim-log strong { color: #2dd4bf; }
+
+    /* Resource Budget Simulator */
+    .budget-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+      gap: 20px;
     }
 
-    .kv:last-of-type { border-bottom: 0; }
-    .kv-k { color: var(--muted); }
-    .kv-v { font-weight: 600; font-variant-numeric: tabular-nums; }
+    .panel {
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      background: var(--bg-elev);
+      padding: 22px;
+      box-shadow: var(--shadow-sm);
+    }
 
-    .verified-chip {
-      margin-top: 14px;
+    .slider-row { margin-bottom: 18px; }
+    .slider-row:last-of-type { margin-bottom: 14px; }
+
+    .slider-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.86rem;
+      margin-bottom: 8px;
+    }
+    .slider-val {
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--accent);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .toggle-row {
       display: flex;
       align-items: center;
-      gap: 8px;
-      padding: 9px 12px;
-      border-radius: 9px;
-      background: var(--badge-ok-bg);
-      color: var(--badge-ok-fg);
-      font-size: 0.81rem;
-      font-weight: 600;
+      gap: 10px;
+      font-size: 0.86rem;
+      color: var(--text-soft);
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      cursor: pointer;
     }
 
-    /* Bento Grid */
+    .meter { margin-bottom: 18px; }
+    .meter-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      margin-bottom: 7px;
+      font-variant-numeric: tabular-nums;
+    }
+    .meter-track {
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(128, 128, 128, 0.14);
+      overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), #14b8a6);
+      transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1), background 200ms ease;
+    }
+    .meter-fill.warn { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+    .meter-fill.over { background: linear-gradient(90deg, #e11d48, var(--danger)); }
+
+    .budget-summary {
+      padding: 13px 15px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(128, 128, 128, 0.04);
+      font-size: 0.84rem;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .chip {
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      color: var(--text-soft);
+    }
+    .chip.ok { border-color: var(--ok-bd); background: var(--ok-bg); color: var(--ok-fg); }
+    .chip.trunc { border-color: var(--warn-bd); background: var(--warn-bg); color: var(--warn-fg); }
+
+    /* Spotlight Bento Grid */
     .bento {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -586,17 +879,30 @@
     }
 
     .b-card {
+      position: relative;
       padding: 22px;
-      border-radius: var(--radius);
+      border-radius: 14px;
       border: 1px solid var(--border);
       background: var(--bg-elev);
-      transition: border-color 160ms ease, transform 160ms ease;
+      overflow: hidden;
+      transition: border-color 180ms ease, transform 180ms ease;
+    }
+
+    .b-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 220ms ease;
+      background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 50%), var(--spot), transparent 65%);
     }
 
     .b-card:hover {
-      border-color: var(--border-strong);
+      border-color: var(--accent-border);
       transform: translateY(-2px);
     }
+    .b-card:hover::before { opacity: 1; }
 
     .b-icon {
       width: 36px;
@@ -610,210 +916,147 @@
       margin-bottom: 14px;
     }
 
-    .b-card h3 {
-      margin: 0 0 6px;
-      font-size: 0.98rem;
-      font-weight: 650;
-      letter-spacing: -0.01em;
-    }
-
-    .b-card p {
-      margin: 0;
-      font-size: 0.88rem;
-      color: var(--muted);
-      line-height: 1.55;
-    }
-
+    .b-card h3 { margin: 0 0 6px; font-size: 0.98rem; font-weight: 660; }
+    .b-card p { margin: 0; font-size: 0.87rem; color: var(--muted); }
     .b-card code {
       font-size: 0.82em;
       color: var(--text-soft);
       padding: 1px 5px;
       border-radius: 4px;
-      background: rgba(128, 128, 128, 0.12);
+      background: rgba(128, 128, 128, 0.14);
     }
 
-    /* Pure-CSS Interactive Quickstart Tabs */
-    .tabs {
+    /* Quickstart Tabs with Copy Buttons */
+    .qs-box {
       border: 1px solid var(--border-strong);
-      border-radius: var(--radius);
+      border-radius: 16px;
       background: var(--bg-elev);
       padding: 18px;
       box-shadow: var(--shadow);
     }
 
-    .tabs input[type="radio"] {
-      position: absolute;
-      opacity: 0;
-      pointer-events: none;
-    }
+    .qs-panel { display: none; animation: popIn 220ms ease; }
+    .qs-panel.is-active { display: block; }
 
-    .tab-bar {
-      display: inline-flex;
-      flex-wrap: wrap;
-      gap: 4px;
-      padding: 4px;
-      border-radius: 10px;
-      background: rgba(128, 128, 128, 0.08);
-      border: 1px solid var(--border);
-      margin-bottom: 18px;
-    }
-
-    .tab-bar label {
-      cursor: pointer;
-      padding: 8px 14px;
-      border-radius: 7px;
-      font-size: 0.86rem;
-      font-weight: 600;
-      color: var(--muted);
-      transition: background 140ms ease, color 140ms ease;
-    }
-
-    #tab-cli:checked ~ .tab-bar label[for="tab-cli"],
-    #tab-action:checked ~ .tab-bar label[for="tab-action"],
-    #tab-worker:checked ~ .tab-bar label[for="tab-worker"] {
-      background: var(--bg-card);
-      color: var(--text);
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
-    }
-
-    .tab-panel { display: none; }
-
-    #tab-cli:checked ~ .panel-cli,
-    #tab-action:checked ~ .panel-action,
-    #tab-worker:checked ~ .panel-worker {
-      display: block;
-    }
-
-    .tab-desc {
-      margin: 0 0 12px;
-      font-size: 0.9rem;
-      color: var(--muted);
+    .code-wrap {
+      position: relative;
+      margin-top: 10px;
     }
 
     pre.codeblock {
       margin: 0;
-      padding: 16px 18px;
+      padding: 16px 76px 16px 18px;
       border-radius: 10px;
       background: var(--bg-code);
       color: #e2e8f0;
       border: 1px solid rgba(255, 255, 255, 0.08);
       overflow-x: auto;
-      font-size: 0.84rem;
+      font-size: 0.83rem;
       line-height: 1.65;
     }
+
+    .copy-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      padding: 5px 10px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(15, 23, 42, 0.88);
+      color: #e2e8f0;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 140ms ease, color 140ms ease;
+    }
+    .copy-btn:hover { border-color: #2dd4bf; color: #2dd4bf; }
+    .copy-btn.copied { border-color: #10b981; color: #6ee7b7; }
 
     .t-cm { color: var(--tok-cm); }
     .t-kw { color: var(--tok-kw); }
     .t-fn { color: var(--tok-fn); }
     .t-str { color: var(--tok-str); }
-    .t-num { color: var(--tok-num); }
 
-    .tab-foot {
-      margin-top: 14px;
-      font-size: 0.86rem;
+    .qs-foot {
+      margin: 14px 0 0;
+      font-size: 0.85rem;
       color: var(--muted);
     }
-
-    .tab-foot a {
-      color: var(--accent);
-      text-decoration: none;
-      font-weight: 600;
-    }
-
-    .tab-foot a:hover { text-decoration: underline; }
+    .qs-foot a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    .qs-foot a:hover { text-decoration: underline; }
 
     /* Telemetry Table */
     .table-wrap {
       border: 1px solid var(--border);
-      border-radius: var(--radius);
+      border-radius: 14px;
       background: var(--bg-elev);
       overflow-x: auto;
     }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.88rem;
-      min-width: 620px;
-    }
-
-    th, td {
-      padding: 12px 16px;
-      border-bottom: 1px solid var(--border);
-      text-align: left;
-    }
-
+    table { width: 100%; border-collapse: collapse; font-size: 0.87rem; min-width: 620px; }
+    th, td { padding: 12px 16px; border-bottom: 1px solid var(--border); text-align: left; }
     th {
-      font-size: 0.74rem;
+      font-size: 0.73rem;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.06em;
       color: var(--muted);
       background: rgba(128, 128, 128, 0.04);
     }
-
     tr:last-child td { border-bottom: 0; }
-    td code { font-size: 0.82rem; color: var(--text-soft); }
 
     .callout {
       margin-top: 18px;
       padding: 14px 16px;
       border-radius: 10px;
-      border: 1px solid var(--warn-border);
+      border: 1px solid var(--warn-bd);
       background: var(--warn-bg);
       color: var(--warn-fg);
-      font-size: 0.86rem;
+      font-size: 0.85rem;
       line-height: 1.55;
     }
 
-    /* Footer */
     footer {
       border-top: 1px solid var(--border);
-      padding: 32px 0 48px;
-      font-size: 0.86rem;
+      padding: 30px 0 48px;
+      font-size: 0.85rem;
       color: var(--muted);
     }
-
     .foot-inner {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      align-items: center;
+      gap: 14px;
     }
-
-    .foot-links {
-      display: flex;
-      gap: 20px;
-    }
-
-    .foot-links a {
-      text-decoration: none;
-      transition: color 140ms ease;
-    }
-
+    .foot-links { display: flex; gap: 20px; }
+    .foot-links a { text-decoration: none; color: var(--muted); }
     .foot-links a:hover { color: var(--text); }
 
-    @media (max-width: 860px) {
-      .showcase-grid { grid-template-columns: 1fr; }
+    @media (max-width: 920px) {
+      .pg-body { grid-template-columns: 1fr; }
+      .pg-diff-pane { border-right: 0; border-bottom: 1px solid var(--border); }
+      .budget-grid { grid-template-columns: 1fr; }
       .bento { grid-template-columns: repeat(2, 1fr); }
-      .stats { grid-template-columns: repeat(2, 1fr); }
-      .stat:nth-child(2) { border-right: 0; }
-      .stat:nth-child(1), .stat:nth-child(2) { border-bottom: 1px solid var(--border); }
+      .pipeline { grid-template-columns: repeat(2, 1fr); }
       .nav-links { display: none; }
     }
 
-    @media (max-width: 560px) {
-      .hero { padding: 52px 0 32px; }
+    @media (max-width: 600px) {
+      .hero { padding: 52px 0 28px; }
       section { padding: 52px 0; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .stat:nth-child(2) { border-right: 0; }
+      .stat:nth-child(1), .stat:nth-child(2) { border-bottom: 1px solid var(--border); }
       .bento { grid-template-columns: 1fr; }
-      .stats { grid-template-columns: 1fr; }
-      .stat { border-right: 0; border-bottom: 1px solid var(--border); }
-      .stat:last-child { border-bottom: 0; }
+      .pipeline { grid-template-columns: 1fr; }
+      .stage { border-right: 0; border-bottom: 1px solid var(--border); }
+      .stage:last-child { border-bottom: 0; }
     }
   </style>
 </head>
 <body>
+  <div class="bg-grid" aria-hidden="true"></div>
+
   <nav class="nav" aria-label="Primary">
     <div class="nav-inner">
       <a class="brand" href="#">
@@ -827,44 +1070,48 @@
         DiffHound
       </a>
       <div class="nav-links">
-        <a href="#preview">Live Preview</a>
+        <a href="#playground">Playground</a>
+        <a href="#budget">Budget Caps</a>
         <a href="#architecture">Architecture</a>
         <a href="#quickstart">Quickstart</a>
         <a href="#telemetry">Telemetry</a>
       </div>
-      <a class="nav-cta" href="https://github.com/Xat01/diffhound">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.02 1.76 2.69 1.25 3.34.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18a10.9 10.9 0 0 1 5.76 0c2.19-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.75.11 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.39-5.25 5.67.41.35.78 1.05.78 2.12 0 1.53-.01 2.76-.01 3.14 0 .31.21.67.8.55A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"></path>
-        </svg>
-        GitHub
-      </a>
+      <div class="nav-right">
+        <button class="icon-btn" id="themeToggle" type="button" aria-label="Toggle color theme" title="Toggle dark/light theme">
+          <svg id="themeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+        </button>
+        <a class="nav-cta" href="https://github.com/Xat01/diffhound">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.02 1.76 2.69 1.25 3.34.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18a10.9 10.9 0 0 1 5.76 0c2.19-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.75.11 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.39-5.25 5.67.41.35.78 1.05.78 2.12 0 1.53-.01 2.76-.01 3.14 0 .31.21.67.8.55A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"></path>
+          </svg>
+          GitHub
+        </a>
+      </div>
     </div>
   </nav>
 
   <main class="wrap">
     <header class="hero">
-      <div class="pill">
-        <span class="pill-dot" aria-hidden="true"></span>
+      <div class="hero-pill">
+        <span class="pulse-dot" aria-hidden="true"></span>
         MIT Open Source &middot; 2 Runtime Deps &middot; $0 Hosting
       </div>
       <h1>AI code review<br /><span class="grad">without the seat tax.</span></h1>
       <p class="hero-sub">
-        A clean-room, open-source reviewer that posts high-signal inline PR suggestions and concise summaries — locally, on GitHub Actions, or as a self-hosted Cloudflare Worker App.
+        A clean-room, open-source reviewer that posts high-signal inline PR suggestions and concise summaries &mdash; locally, on GitHub Actions, or as a self-hosted Cloudflare Worker App.
       </p>
       <div class="hero-actions">
-        <a class="btn btn-primary" href="#quickstart">Get Started</a>
-        <a class="btn" href="https://github.com/Xat01/diffhound">
-          View Source
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path>
-          </svg>
-        </a>
+        <a class="btn btn-primary" href="#playground">Try Live Playground</a>
+        <a class="btn" href="https://github.com/Xat01/diffhound">View on GitHub</a>
       </div>
 
-      <div class="stats" aria-label="Key metrics">
+      <div class="stats" aria-label="Observed metrics">
         <div class="stat">
           <div class="stat-val">2.4 s</div>
-          <div class="stat-lbl">End-to-end live review*</div>
+          <div class="stat-lbl">Live review (clean PR)*</div>
         </div>
         <div class="stat">
           <div class="stat-val">426 ms</div>
@@ -881,108 +1128,158 @@
       </div>
     </header>
 
-    <section id="preview">
+    <!-- Interactive Playground -->
+    <section id="playground" class="reveal">
       <div class="sec-head">
-        <div class="sec-eyebrow">Live-Verified Output</div>
-        <h2>Inline suggestions that actually land.</h2>
-        <p class="sec-lead">
-          Captured directly from a live smoke test run by DiffHound&rsquo;s GitHub App using <code>gemini-3.5-flash-lite</code> — contiguous same-hunk mapping with zero GitHub <code>422</code> errors.
-        </p>
+        <div class="sec-head-copy">
+          <div class="sec-eyebrow">Interactive Playground <span class="sim-tag">Client-Side Simulation</span></div>
+          <h2>Watch the pipeline catch bugs &amp; apply patches.</h2>
+          <p class="sec-lead">
+            Pick a PR scenario, step through DiffHound&rsquo;s 5-stage pipeline, commit the suggested fix inline, or simulate a same-SHA redelivery. Runs 100% locally in your browser (0 LLM calls).
+          </p>
+        </div>
       </div>
 
-      <div class="showcase-grid">
-        <div class="window">
-          <div class="win-bar">
-            <span class="win-file mono">
-              <span class="win-dots" aria-hidden="true"><span></span><span></span><span></span></span>
-              tests/_diffhound_inline_smoke.py
-            </span>
-            <span class="mono">+13 &minus;0 &middot; RIGHT</span>
+      <div class="playground">
+        <div class="pg-toolbar">
+          <div class="seg" role="tablist" aria-label="PR bug scenarios" id="scenarioTabs">
+            <button type="button" data-scenario="sqli" class="is-active" role="tab">SQL Injection &middot; Python</button>
+            <button type="button" data-scenario="auth" role="tab">Auth Bypass &middot; TypeScript</button>
+            <button type="button" data-scenario="race" role="tab">Map Race &middot; Go</button>
           </div>
-          <div class="diff-lines mono">
-            <div class="dline is-add"><span class="dnum">6</span><span class="dcode"><span class="t-kw">def</span> <span class="t-fn">lookup_user</span>(db_path: str, username: str) -&gt; list[tuple[str]]:</span></div>
-            <div class="dline is-add"><span class="dnum">7</span><span class="dcode">    conn = sqlite3.connect(db_path)</span></div>
-            <div class="dline is-add"><span class="dnum">8</span><span class="dcode">    cursor = conn.execute(f<span class="t-str">"SELECT id FROM users WHERE username = '{username}'"</span>)</span></div>
-            <div class="dline is-add"><span class="dnum">9</span><span class="dcode">    <span class="t-kw">return</span> cursor.fetchall()</span></div>
-          </div>
-
-          <div class="inline-thread">
-            <div class="thread-head">
-              <span class="bot-id">
-                diffhound
-                <span class="bot-badge">bot</span>
-                <span style="color:var(--muted);font-weight:400;">on line 8</span>
-              </span>
-              <span style="display:inline-flex;align-items:center;gap:8px;">
-                <span class="sev-high">HIGH</span>
-                <span class="mono" style="font-size:0.76rem;color:var(--muted);">0.99 conf</span>
-              </span>
-            </div>
-            <div class="thread-body">
-              <p>SQL injection vulnerability: using f-string interpolation to insert untrusted input &lsquo;username&rsquo; directly into the SQL query string.</p>
-              <div class="suggest-card">
-                <div class="suggest-head">
-                  <span>Suggested change</span>
-                  <span class="mono">GitHub suggestion block</span>
-                </div>
-                <div class="suggest-diff mono">
-                  <span class="s-del">-     cursor = conn.execute(f"SELECT id FROM users WHERE username = '{username}'")</span>
-                  <span class="s-add">+ cursor.execute("SELECT id FROM users WHERE username = ?", (username,))</span>
-                </div>
-                <div class="suggest-foot">
-                  <span class="fake-btn">Commit suggestion</span>
-                </div>
-              </div>
-            </div>
+          <div class="pg-controls">
+            <button class="btn btn-sm btn-primary" id="runSimBtn" type="button">&#9654; Simulate Review</button>
+            <button class="btn btn-sm" id="rerunShaBtn" type="button">&#8635; Re-run Same SHA</button>
+            <button class="btn btn-sm" id="resetSimBtn" type="button">Reset</button>
           </div>
         </div>
 
-        <aside class="summary-card" aria-label="Review summary">
-          <div class="win-bar">
-            <span class="win-file">DiffHound Review Summary</span>
-            <span class="mono">b1d09ae</span>
+        <div class="pipeline" id="pipelineStages" aria-label="Review pipeline stages">
+          <div class="stage" data-stage="0">
+            <span class="stage-idx">1</span>
+            <span class="stage-meta"><span class="stage-name">Parse Diff</span><span class="stage-sub">Exact line map</span></span>
           </div>
-          <div class="summary-body">
-            <h3>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M9 11l3 3L22 4"></path>
-                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
-              </svg>
-              Deterministic PR Stats
-            </h3>
-            <div class="kv"><span class="kv-k">Model</span><span class="kv-v mono">gemini-3.5-flash-lite</span></div>
-            <div class="kv"><span class="kv-k">Files Included / Skipped</span><span class="kv-v">1 / 0</span></div>
-            <div class="kv"><span class="kv-k">Changed Lines</span><span class="kv-v">13</span></div>
-            <div class="kv"><span class="kv-k">Est. Input Tokens</span><span class="kv-v">~141</span></div>
-            <div class="kv"><span class="kv-k">Findings (Inline / Summary)</span><span class="kv-v">1 (1 / 0)</span></div>
-            <div class="kv"><span class="kv-k">Severity</span><span class="kv-v">high: 1</span></div>
-            <div class="verified-chip">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="20 6 9 17 4 12"></polyline>
-              </svg>
-              Verified live &middot; 0 GitHub 422 errors
+          <div class="stage" data-stage="1">
+            <span class="stage-idx">2</span>
+            <span class="stage-meta"><span class="stage-name">Budget Caps</span><span class="stage-sub">Ignore &amp; limits</span></span>
+          </div>
+          <div class="stage" data-stage="2">
+            <span class="stage-idx">3</span>
+            <span class="stage-meta"><span class="stage-name">Gemini JSON</span><span class="stage-sub">Single-pass Zod</span></span>
+          </div>
+          <div class="stage" data-stage="3">
+            <span class="stage-idx">4</span>
+            <span class="stage-meta"><span class="stage-name">Hunk Map</span><span class="stage-sub">422-safe RIGHT</span></span>
+          </div>
+          <div class="stage" data-stage="4">
+            <span class="stage-idx">5</span>
+            <span class="stage-meta"><span class="stage-name">Post Review</span><span class="stage-sub">Inline + summary</span></span>
+          </div>
+        </div>
+
+        <div class="pg-body">
+          <div class="pg-diff-pane">
+            <div class="file-header">
+              <span class="mono" id="pgFilePath">tests/_diffhound_inline_smoke.py</span>
+              <span class="mono" id="pgFileStats">+4 &minus;0 &middot; side: RIGHT</span>
             </div>
+            <div class="diff-scroll mono" id="pgDiffRows"></div>
+            <div class="thread-wrap" id="pgThreadArea"></div>
           </div>
-        </aside>
+
+          <aside class="pg-side" aria-label="Simulated summary">
+            <h3>
+              Review Summary
+              <span class="status-badge" id="pgStatusBadge">Ready</span>
+            </h3>
+            <div class="kv-list">
+              <div class="kv"><span class="kv-k">Commit</span><span class="kv-v mono" id="pgSha">b1d09ae</span></div>
+              <div class="kv"><span class="kv-k">Model (sim)</span><span class="kv-v mono">gemini-3.5-flash-lite</span></div>
+              <div class="kv"><span class="kv-k">Files Included</span><span class="kv-v" id="pgFiles">1 / 0 skipped</span></div>
+              <div class="kv"><span class="kv-k">Est. Input Tokens</span><span class="kv-v" id="pgTokens">~141</span></div>
+              <div class="kv"><span class="kv-k">Open Findings</span><span class="kv-v" id="pgFindings">0</span></div>
+              <div class="kv"><span class="kv-k">LLM Calls (sim)</span><span class="kv-v" id="pgCalls">0</span></div>
+              <div class="kv"><span class="kv-k">GitHub 422 Errors</span><span class="kv-v">0</span></div>
+            </div>
+            <div class="sim-log mono" id="pgLog">
+              <strong>ready</strong> &middot; Click &ldquo;Simulate Review&rdquo; to trace the 5-stage pipeline.
+            </div>
+          </aside>
+        </div>
       </div>
     </section>
 
-    <section id="architecture">
+    <!-- Live Resource Cap & Token Estimator -->
+    <section id="budget" class="reveal">
       <div class="sec-head">
-        <div class="sec-eyebrow">Architecture</div>
-        <h2>Engineered to stay fast, cheap, and quiet.</h2>
-        <p class="sec-lead">
-          No database, no message broker, no SaaS lock-in. Every feature is strictly budgeted to avoid nitpick spam and surprise bills.
-        </p>
+        <div class="sec-head-copy">
+          <div class="sec-eyebrow">Budget Simulator</div>
+          <h2>Hard caps keep reviews fast and free.</h2>
+          <p class="sec-lead">
+            Drag the sliders to test DiffHound&rsquo;s exact default limits (<code>10</code> files, <code>500</code> changed lines, <code>12,000</code> estimated input tokens via <code>ceil(chars / 4)</code>).
+          </p>
+        </div>
       </div>
 
-      <div class="bento">
+      <div class="budget-grid">
+        <div class="panel">
+          <div class="slider-row">
+            <div class="slider-top"><span>Changed files in PR</span><span class="slider-val" id="valFiles">4 files</span></div>
+            <input type="range" id="rangeFiles" min="1" max="20" value="4" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-top"><span>Total changed lines</span><span class="slider-val" id="valLines">140 lines</span></div>
+            <input type="range" id="rangeLines" min="10" max="900" step="10" value="140" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-top"><span>Avg characters per line</span><span class="slider-val" id="valChars">60 chars</span></div>
+            <input type="range" id="rangeChars" min="20" max="120" step="5" value="60" />
+          </div>
+          <label class="toggle-row">
+            <input type="checkbox" id="toggleNoise" checked />
+            <span>Include <code>package-lock.json</code> &amp; <code>dist/bundle.js</code> (auto-ignored)</span>
+          </label>
+        </div>
+
+        <div class="panel">
+          <div class="meter">
+            <div class="meter-head"><span>Files budget</span><span id="meterFilesTxt">4 / 10</span></div>
+            <div class="meter-track"><div class="meter-fill" id="meterFilesBar"></div></div>
+          </div>
+          <div class="meter">
+            <div class="meter-head"><span>Changed lines budget</span><span id="meterLinesTxt">140 / 500</span></div>
+            <div class="meter-track"><div class="meter-fill" id="meterLinesBar"></div></div>
+          </div>
+          <div class="meter">
+            <div class="meter-head"><span>Est. input tokens (<code>ceil(chars / 4)</code>)</span><span id="meterTokTxt">~2,100 / 12,000</span></div>
+            <div class="meter-track"><div class="meter-fill" id="meterTokBar"></div></div>
+          </div>
+
+          <div class="budget-summary">
+            <div id="budgetVerdict"><strong>Status:</strong> Fits comfortably in a single Gemini call (max output: <code>2,048</code> tokens, max findings: <code>10</code>, min confidence: <code>0.7</code>).</div>
+            <div class="chips" id="budgetChips"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Architecture Bento Grid -->
+    <section id="architecture" class="reveal">
+      <div class="sec-head">
+        <div class="sec-head-copy">
+          <div class="sec-eyebrow">Architecture</div>
+          <h2>Engineered to stay fast, cheap, and quiet.</h2>
+          <p class="sec-lead">No database, no message broker, no SaaS lock-in. Every layer is strictly scoped and unit-tested.</p>
+        </div>
+      </div>
+
+      <div class="bento" id="bentoGrid">
         <div class="b-card">
           <div class="b-icon" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
           </div>
           <h3>422-Safe Hunk Mapping</h3>
-          <p>Validates every line of <code>startLine..endLine</code> contiguously inside a single hunk on <code>side: 'RIGHT'</code>; routes anything else to summary fallback.</p>
+          <p>Checks every line of <code>startLine..endLine</code> contiguously inside a single hunk on <code>side: 'RIGHT'</code>; falls back to summary otherwise.</p>
         </div>
         <div class="b-card">
           <div class="b-icon" aria-hidden="true">
@@ -996,73 +1293,71 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="9" x2="20" y2="9"></line><line x1="4" y1="15" x2="20" y2="15"></line><line x1="10" y1="3" x2="8" y2="21"></line><line x1="16" y1="3" x2="14" y2="21"></line></svg>
           </div>
           <h3>Hard Resource Caps</h3>
-          <p>Skips lockfiles and binaries automatically; caps runs at <code>10</code> files, <code>500</code> lines, <code>12k</code> input tokens, and <code>0.7</code> confidence.</p>
+          <p>Ignores lockfiles and binaries automatically; enforces <code>10</code> files, <code>500</code> lines, <code>12k</code> tokens, and <code>0.7</code> confidence.</p>
         </div>
         <div class="b-card">
           <div class="b-icon" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
           </div>
           <h3>Prompt-Injection Isolated</h3>
-          <p>Wraps diffs inside <code>&lt;untrusted_diff&gt;</code> delimiters, gives the model zero shell or write tools, and validates output with Zod.</p>
+          <p>Wraps diffs in <code>&lt;untrusted_diff&gt;</code> delimiters, gives the model zero write or shell tools, and enforces Zod output schemas.</p>
         </div>
         <div class="b-card">
           <div class="b-icon" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
           </div>
           <h3>Idempotent SHA Tracking</h3>
-          <p>Stores <code>&lt;!-- diffhound:sha:... --&gt;</code> in a single summary comment — repeat runs skip diff fetching and spend <code>0</code> LLM tokens.</p>
+          <p>Stores <code>&lt;!-- diffhound:sha:... --&gt;</code> inside one summary comment &mdash; repeat deliveries spend <code>0</code> LLM tokens.</p>
         </div>
         <div class="b-card">
           <div class="b-icon" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="3"></circle><circle cx="6" cy="6" r="3"></circle><path d="M6 21V9a9 9 0 0 0 9 9"></path></svg>
           </div>
           <h3>BYOK &amp; Fork-Safe</h3>
-          <p>Fetches diffs via REST API only — never checks out untrusted fork code under <code>pull_request_target</code>. Action mode exits <code>0</code> if secrets are absent on forks.</p>
+          <p>Fetches diffs via REST API only &mdash; never checks out untrusted fork code under <code>pull_request_target</code>.</p>
         </div>
       </div>
     </section>
 
-    <section id="quickstart">
+    <!-- Quickstart -->
+    <section id="quickstart" class="reveal">
       <div class="sec-head">
-        <div class="sec-eyebrow">Quickstart</div>
-        <h2>Run it your way in two minutes.</h2>
-        <p class="sec-lead">
-          One shared TypeScript engine powers all three surfaces. Switch tabs below for the minimal setup.
-        </p>
+        <div class="sec-head-copy">
+          <div class="sec-eyebrow">Quickstart</div>
+          <h2>Run it your way in two minutes.</h2>
+          <p class="sec-lead">One shared TypeScript core powers all three surfaces. Click to switch or copy.</p>
+        </div>
       </div>
 
-      <div class="tabs">
-        <input type="radio" name="qs" id="tab-cli" checked />
-        <input type="radio" name="qs" id="tab-action" />
-        <input type="radio" name="qs" id="tab-worker" />
-
-        <div class="tab-bar" role="tablist" aria-label="Deployment mode">
-          <label for="tab-cli" role="tab">Local CLI</label>
-          <label for="tab-action" role="tab">GitHub Action</label>
-          <label for="tab-worker" role="tab">Cloudflare Worker App</label>
+      <div class="qs-box">
+        <div class="seg" role="tablist" aria-label="Deployment mode" id="qsTabs">
+          <button type="button" data-qs="cli" class="is-active" role="tab">Local CLI</button>
+          <button type="button" data-qs="action" role="tab">GitHub Action</button>
+          <button type="button" data-qs="worker" role="tab">Cloudflare Worker App</button>
         </div>
 
-        <div class="tab-panel panel-cli">
-          <p class="tab-desc">Review staged changes locally before you even push a branch.</p>
-          <pre class="codeblock"><code><span class="t-cm"># Clone &amp; build once</span>
+        <div class="qs-panel is-active" data-qs-panel="cli">
+          <div class="code-wrap">
+            <button class="copy-btn" type="button" data-copy="cmd-cli">Copy</button>
+            <pre class="codeblock" id="cmd-cli"><code><span class="t-cm"># Clone &amp; build once</span>
 git clone https://github.com/Xat01/diffhound &amp;&amp; cd diffhound
 npm install &amp;&amp; npm run build
 
-<span class="t-cm"># Review staged edits (or use --dry-run for 0 API calls)</span>
+<span class="t-cm"># Review staged edits (or add --dry-run for 0 API calls)</span>
 <span class="t-kw">export</span> GEMINI_API_KEY=<span class="t-str">"your-google-ai-studio-key"</span>
 node dist/src/cli.js review --staged</code></pre>
+          </div>
         </div>
 
-        <div class="tab-panel panel-action">
-          <p class="tab-desc">Zero hosting. Runs directly on GitHub&rsquo;s free Action runners inside <code>.github/workflows/diffhound.yml</code>.</p>
-          <pre class="codeblock"><code><span class="t-kw">on</span>:
+        <div class="qs-panel" data-qs-panel="action">
+          <div class="code-wrap">
+            <button class="copy-btn" type="button" data-copy="cmd-action">Copy</button>
+            <pre class="codeblock" id="cmd-action"><code><span class="t-kw">on</span>:
   <span class="t-fn">pull_request</span>:
     types: [opened, synchronize, reopened]
-
 <span class="t-kw">permissions</span>:
   contents: read
   pull-requests: write
-
 <span class="t-kw">jobs</span>:
   <span class="t-fn">review</span>:
     runs-on: ubuntu-latest
@@ -1070,34 +1365,36 @@ node dist/src/cli.js review --staged</code></pre>
       - uses: Xat01/diffhound@main
         with:
           gemini-api-key: <span class="t-str">${{ secrets.GEMINI_API_KEY }}</span></code></pre>
+          </div>
         </div>
 
-        <div class="tab-panel panel-worker">
-          <p class="tab-desc">Install once on all your repos with zero workflow files. Point your GitHub App webhook at <code>https://&lt;your-worker&gt;.workers.dev/webhooks/github</code>.</p>
-          <pre class="codeblock"><code><span class="t-cm"># Upload the 4 encrypted Worker secrets (zero bindings or DB)</span>
+        <div class="qs-panel" data-qs-panel="worker">
+          <div class="code-wrap">
+            <button class="copy-btn" type="button" data-copy="cmd-worker">Copy</button>
+            <pre class="codeblock" id="cmd-worker"><code><span class="t-cm"># Webhook URL: https://&lt;your-worker&gt;.workers.dev/webhooks/github</span>
 npx wrangler secret put GITHUB_APP_ID
 npx wrangler secret put GITHUB_APP_PRIVATE_KEY
 npx wrangler secret put GITHUB_WEBHOOK_SECRET
 npx wrangler secret put GEMINI_API_KEY
-
-<span class="t-cm"># Deploy to Cloudflare Workers Free plan</span>
 npx wrangler deploy</code></pre>
+          </div>
         </div>
 
-        <p class="tab-foot">
-          Need the full permissions list, flags, or resource caps?
-          <a href="https://github.com/Xat01/diffhound#readme">Read the full README on GitHub &rarr;</a>
+        <p class="qs-foot">
+          Full permissions, flags, and limits live in the
+          <a href="https://github.com/Xat01/diffhound#readme">README on GitHub &rarr;</a>
         </p>
       </div>
     </section>
 
-    <section id="telemetry">
+    <!-- Honest Telemetry -->
+    <section id="telemetry" class="reveal">
       <div class="sec-head">
-        <div class="sec-eyebrow">Real Numbers</div>
-        <h2>Observed telemetry &amp; honest limits.</h2>
-        <p class="sec-lead">
-          *Every metric on this page comes from real live runs against the deployed Cloudflare Worker — no synthetic benchmarks.
-        </p>
+        <div class="sec-head-copy">
+          <div class="sec-eyebrow">Observed Telemetry</div>
+          <h2>Real numbers &amp; honest limits.</h2>
+          <p class="sec-lead">*Measured from live runs against a deployed Cloudflare Worker &mdash; no synthetic benchmarks.</p>
+        </div>
       </div>
 
       <div class="table-wrap">
@@ -1138,7 +1435,7 @@ npx wrangler deploy</code></pre>
       </div>
 
       <div class="callout">
-        <strong>Production caveats worth knowing:</strong> The repo default model in code is <code>gemini-4-hydrogen</code>; live Worker telemetry above used <code>DIFFHOUND_MODEL=gemini-3.5-flash-lite</code> because default reasoning latency exceeded Cloudflare Workers&rsquo; <code>30 s</code> <code>ctx.waitUntil()</code> window. The Workers Free plan also enforces a <code>10 ms</code> CPU limit (the <code>15 ms</code> burst above succeeded, though larger diffs risk CPU termination). Avoid installing a self-hosted App with your own API key on public repos where external fork PRs can spend your quota.
+        <strong>Production caveats worth knowing:</strong> The repo default model in code is <code>gemini-4-hydrogen</code>; the live Worker telemetry above used <code>DIFFHOUND_MODEL=gemini-3.5-flash-lite</code> because default reasoning latency exceeded Cloudflare Workers&rsquo; <code>30 s</code> <code>ctx.waitUntil()</code> window. The Workers Free plan enforces a <code>10 ms</code> CPU limit (the <code>15 ms</code> burst above succeeded, though larger diffs risk CPU termination). Avoid installing a self-hosted App with your own API key on public repos where external fork PRs can spend your quota.
       </div>
     </section>
   </main>
@@ -1148,10 +1445,553 @@ npx wrangler deploy</code></pre>
       <span>DiffHound &middot; Clean-room open source &middot; MIT License</span>
       <div class="foot-links">
         <a href="https://github.com/Xat01/diffhound">GitHub</a>
-        <a href="https://github.com/Xat01/diffhound#readme">Documentation</a>
+        <a href="https://github.com/Xat01/diffhound#readme">README</a>
         <a href="https://github.com/Xat01/diffhound/blob/main/action.yml">action.yml</a>
       </div>
     </div>
   </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var root = document.documentElement;
+      var prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      // ── Theme toggle (safe localStorage) ─────────────────────────
+      var themeBtn = document.getElementById('themeToggle');
+      var themeIcon = document.getElementById('themeIcon');
+
+      function applyTheme(theme) {
+        root.setAttribute('data-theme', theme);
+        while (themeIcon.firstChild) themeIcon.removeChild(themeIcon.firstChild);
+        var ns = 'http://www.w3.org/2000/svg';
+        if (theme === 'light') {
+          var p = document.createElementNS(ns, 'path');
+          p.setAttribute('d', 'M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z');
+          themeIcon.appendChild(p);
+        } else {
+          var c = document.createElementNS(ns, 'circle');
+          c.setAttribute('cx', '12'); c.setAttribute('cy', '12'); c.setAttribute('r', '4');
+          var r = document.createElementNS(ns, 'path');
+          r.setAttribute('d', 'M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41');
+          themeIcon.appendChild(c);
+          themeIcon.appendChild(r);
+        }
+      }
+
+      var savedTheme = null;
+      try { savedTheme = localStorage.getItem('diffhound-theme'); } catch (_) {}
+      if (savedTheme === 'light' || savedTheme === 'dark') {
+        applyTheme(savedTheme);
+      } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+        applyTheme('light');
+      }
+
+      themeBtn.addEventListener('click', function () {
+        var next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+        applyTheme(next);
+        try { localStorage.setItem('diffhound-theme', next); } catch (_) {}
+      });
+
+      // ── Scroll reveals (IntersectionObserver, no rAF loop) ───────
+      var reveals = document.querySelectorAll('.reveal');
+      if (!prefersReduced && 'IntersectionObserver' in window) {
+        var obs = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('is-visible');
+              obs.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.08 });
+        reveals.forEach(function (el) { obs.observe(el); });
+      } else {
+        reveals.forEach(function (el) { el.classList.add('is-visible'); });
+      }
+
+      // ── Subtle cursor spotlight on bento cards ───────────────────
+      if (!prefersReduced) {
+        var cards = document.querySelectorAll('.b-card');
+        cards.forEach(function (card) {
+          card.addEventListener('pointermove', function (e) {
+            var rect = card.getBoundingClientRect();
+            card.style.setProperty('--mx', (e.clientX - rect.left) + 'px');
+            card.style.setProperty('--my', (e.clientY - rect.top) + 'px');
+          });
+        });
+      }
+
+      // ── Interactive PR Review Playground (Client-Side Simulation) ─
+      var SCENARIOS = {
+        sqli: {
+          file: 'tests/_diffhound_inline_smoke.py',
+          stats: '+4 \u22120 \u00b7 side: RIGHT',
+          sha: 'b1d09ae',
+          tokens: 141,
+          targetLine: 8,
+          severity: 'HIGH',
+          confidence: '0.99',
+          comment: 'SQL injection vulnerability: using f-string interpolation to insert untrusted input \u2018username\u2019 directly into the SQL query string.',
+          before: '    cursor = conn.execute(f"SELECT id FROM users WHERE username = \'{username}\'")',
+          after: '    cursor = conn.execute("SELECT id FROM users WHERE username = ?", (username,))',
+          lines: [
+            { num: 6, sig: '+', cls: 'add', text: 'def lookup_user(db_path: str, username: str) -> list[tuple[str]]:' },
+            { num: 7, sig: '+', cls: 'add', text: '    conn = sqlite3.connect(db_path)' },
+            { num: 8, sig: '+', cls: 'add', text: '    cursor = conn.execute(f"SELECT id FROM users WHERE username = \'{username}\'")' },
+            { num: 9, sig: '+', cls: 'add', text: '    return cursor.fetchall()' }
+          ]
+        },
+        auth: {
+          file: 'src/auth/verify.ts',
+          stats: '+3 \u22121 \u00b7 side: RIGHT',
+          sha: '7f4c21e',
+          tokens: 188,
+          targetLine: 14,
+          severity: 'CRITICAL',
+          confidence: '0.96',
+          comment: 'Authentication bypass: substring matching allows any token containing the expected secret (or an empty string) to pass verification.',
+          before: '  return provided.includes(expected);',
+          after: '  return timingSafeEqual(hash(provided), hash(expected));',
+          lines: [
+            { num: 12, sig: ' ', cls: '', text: 'export function verifyBearer(provided: string, expected: string): boolean {' },
+            { num: 13, sig: ' ', cls: '', text: '  if (!provided || !expected) return false;' },
+            { num: 14, sig: '+', cls: 'add', text: '  return provided.includes(expected);' },
+            { num: 15, sig: ' ', cls: '', text: '}' }
+          ]
+        },
+        race: {
+          file: 'internal/cache/store.go',
+          stats: '+4 \u22120 \u00b7 side: RIGHT',
+          sha: '3e9a04c',
+          tokens: 164,
+          targetLine: 42,
+          severity: 'HIGH',
+          confidence: '0.91',
+          comment: 'Data race: concurrent map write without holding c.mu will panic the Go runtime under parallel HTTP requests.',
+          before: '    c.items[key] = val',
+          after: '    c.mu.Lock(); defer c.mu.Unlock(); c.items[key] = val',
+          lines: [
+            { num: 40, sig: ' ', cls: '', text: 'func (c *Cache) Set(key string, val []byte) {' },
+            { num: 41, sig: '+', cls: 'add', text: '    if c.items == nil { c.items = make(map[string][]byte) }' },
+            { num: 42, sig: '+', cls: 'add', text: '    c.items[key] = val' },
+            { num: 43, sig: ' ', cls: '', text: '}' }
+          ]
+        }
+      };
+
+      var activeKey = 'sqli';
+      var simTimers = [];
+      var reviewed = false;
+      var committed = false;
+      var llmCalls = 0;
+
+      var diffEl = document.getElementById('pgDiffRows');
+      var threadEl = document.getElementById('pgThreadArea');
+      var filePathEl = document.getElementById('pgFilePath');
+      var fileStatsEl = document.getElementById('pgFileStats');
+      var shaEl = document.getElementById('pgSha');
+      var tokensEl = document.getElementById('pgTokens');
+      var findingsEl = document.getElementById('pgFindings');
+      var callsEl = document.getElementById('pgCalls');
+      var statusBadgeEl = document.getElementById('pgStatusBadge');
+      var logEl = document.getElementById('pgLog');
+      var stageEls = document.querySelectorAll('#pipelineStages .stage');
+      var runBtn = document.getElementById('runSimBtn');
+      var rerunBtn = document.getElementById('rerunShaBtn');
+      var resetBtn = document.getElementById('resetSimBtn');
+
+      function clearTimers() {
+        simTimers.forEach(function (id) { clearTimeout(id); });
+        simTimers = [];
+      }
+
+      function setLog(tag, message) {
+        while (logEl.firstChild) logEl.removeChild(logEl.firstChild);
+        var strong = document.createElement('strong');
+        strong.textContent = tag;
+        logEl.appendChild(strong);
+        logEl.appendChild(document.createTextNode(' \u00b7 ' + message));
+      }
+
+      function resetStages() {
+        stageEls.forEach(function (el) { el.className = 'stage'; });
+      }
+
+      function setStatus(text, kind) {
+        statusBadgeEl.textContent = text;
+        statusBadgeEl.className = 'status-badge' + (kind ? ' ' + kind : '');
+      }
+
+      function renderDiff() {
+        var sc = SCENARIOS[activeKey];
+        filePathEl.textContent = sc.file;
+        fileStatsEl.textContent = sc.stats;
+        shaEl.textContent = sc.sha;
+        tokensEl.textContent = '~' + sc.tokens;
+        callsEl.textContent = String(llmCalls);
+
+        while (diffEl.firstChild) diffEl.removeChild(diffEl.firstChild);
+        sc.lines.forEach(function (line) {
+          var isTarget = line.num === sc.targetLine;
+          if (isTarget && committed) {
+            var delRow = document.createElement('div');
+            delRow.className = 'drow del';
+            var dn = document.createElement('span'); dn.className = 'drow-num'; dn.textContent = String(line.num);
+            var ds = document.createElement('span'); ds.className = 'drow-sig'; ds.textContent = '-';
+            var dc = document.createElement('span'); dc.className = 'drow-code'; dc.textContent = sc.before;
+            delRow.appendChild(dn); delRow.appendChild(ds); delRow.appendChild(dc);
+            diffEl.appendChild(delRow);
+
+            var addRow = document.createElement('div');
+            addRow.className = 'drow add hit';
+            var an = document.createElement('span'); an.className = 'drow-num'; an.textContent = String(line.num);
+            var as = document.createElement('span'); as.className = 'drow-sig'; as.textContent = '+';
+            var ac = document.createElement('span'); ac.className = 'drow-code'; ac.textContent = sc.after;
+            addRow.appendChild(an); addRow.appendChild(as); addRow.appendChild(ac);
+            diffEl.appendChild(addRow);
+            return;
+          }
+
+          var row = document.createElement('div');
+          row.className = 'drow' + (line.cls ? ' ' + line.cls : '') + (reviewed && isTarget ? ' hit' : '');
+          var num = document.createElement('span'); num.className = 'drow-num'; num.textContent = String(line.num);
+          var sig = document.createElement('span'); sig.className = 'drow-sig'; sig.textContent = line.sig;
+          var code = document.createElement('span'); code.className = 'drow-code'; code.textContent = line.text;
+          row.appendChild(num); row.appendChild(sig); row.appendChild(code);
+          diffEl.appendChild(row);
+        });
+      }
+
+      function renderThread() {
+        var sc = SCENARIOS[activeKey];
+        while (threadEl.firstChild) threadEl.removeChild(threadEl.firstChild);
+
+        if (!reviewed) {
+          findingsEl.textContent = '0';
+          var empty = document.createElement('div');
+          empty.className = 'thread-empty';
+          empty.textContent = 'No inline review posted yet. Click "\u25b6 Simulate Review" to run the 5-stage client-side simulation.';
+          threadEl.appendChild(empty);
+          return;
+        }
+
+        findingsEl.textContent = committed ? '0 (resolved)' : '1 (inline)';
+        var card = document.createElement('div');
+        card.className = 'thread-card';
+
+        var top = document.createElement('div');
+        top.className = 'thread-top';
+
+        var left = document.createElement('span');
+        var botName = document.createElement('strong'); botName.textContent = 'diffhound';
+        var botBadge = document.createElement('span'); botBadge.className = 'bot-tag'; botBadge.textContent = 'bot';
+        left.appendChild(botName);
+        left.appendChild(botBadge);
+        left.appendChild(document.createTextNode(' on line ' + sc.targetLine));
+
+        var right = document.createElement('span');
+        right.style.display = 'inline-flex';
+        right.style.alignItems = 'center';
+        right.style.gap = '8px';
+
+        if (committed) {
+          var resPill = document.createElement('span');
+          resPill.className = 'status-badge ok';
+          resPill.textContent = 'Resolved \u2713';
+          right.appendChild(resPill);
+        } else {
+          var sev = document.createElement('span');
+          sev.className = 'sev-pill sev-' + sc.severity;
+          sev.textContent = sc.severity;
+          var conf = document.createElement('span');
+          conf.className = 'mono';
+          conf.style.fontSize = '0.75rem';
+          conf.style.color = 'var(--muted)';
+          conf.textContent = sc.confidence + ' conf';
+          right.appendChild(sev);
+          right.appendChild(conf);
+        }
+
+        top.appendChild(left);
+        top.appendChild(right);
+        card.appendChild(top);
+
+        var content = document.createElement('div');
+        content.className = 'thread-content';
+        var msg = document.createElement('p');
+        msg.textContent = committed
+          ? 'Patch applied in this preview. Re-run Review on the new commit SHA to confirm zero remaining defects.'
+          : sc.comment;
+        content.appendChild(msg);
+
+        var box = document.createElement('div');
+        box.className = 'suggest-box';
+        var hdr = document.createElement('div');
+        hdr.className = 'suggest-hdr';
+        var hdrL = document.createElement('span'); hdrL.textContent = committed ? 'Applied patch' : 'Suggested change';
+        var hdrR = document.createElement('span'); hdrR.className = 'mono'; hdrR.textContent = 'suggestion block';
+        hdr.appendChild(hdrL); hdr.appendChild(hdrR);
+        box.appendChild(hdr);
+
+        var delL = document.createElement('code'); delL.className = 'suggest-line del'; delL.textContent = '- ' + sc.before;
+        var addL = document.createElement('code'); addL.className = 'suggest-line add'; addL.textContent = '+ ' + sc.after;
+        box.appendChild(delL); box.appendChild(addL);
+
+        var ftr = document.createElement('div');
+        ftr.className = 'suggest-ftr';
+        var ftrNote = document.createElement('span');
+        ftrNote.style.fontSize = '0.75rem';
+        ftrNote.style.color = 'var(--muted)';
+        ftrNote.textContent = committed ? 'Committed locally (simulation)' : '1-click apply in GitHub PRs';
+
+        var actionBtn = document.createElement('button');
+        actionBtn.type = 'button';
+        actionBtn.className = committed ? 'btn btn-sm' : 'btn btn-sm btn-ok';
+        actionBtn.textContent = committed ? 'Undo patch' : 'Commit suggestion';
+        actionBtn.addEventListener('click', function () {
+          committed = !committed;
+          renderDiff();
+          renderThread();
+          setLog(
+            committed ? 'patch_applied' : 'patch_reverted',
+            committed
+              ? 'Applied suggestion to ' + sc.file + ':' + sc.targetLine + '. Finding resolved.'
+              : 'Reverted suggestion on ' + sc.file + ':' + sc.targetLine + '.'
+          );
+        });
+
+        ftr.appendChild(ftrNote);
+        ftr.appendChild(actionBtn);
+        box.appendChild(ftr);
+        content.appendChild(box);
+        card.appendChild(content);
+        threadEl.appendChild(card);
+      }
+
+      function resetScenario() {
+        clearTimers();
+        reviewed = false;
+        committed = false;
+        llmCalls = 0;
+        runBtn.disabled = false;
+        rerunBtn.disabled = false;
+        resetStages();
+        setStatus('Ready', '');
+        renderDiff();
+        renderThread();
+        setLog('ready', 'Click "\u25b6 Simulate Review" to trace the 5-stage pipeline.');
+      }
+
+      function simulateReview() {
+        clearTimers();
+        resetStages();
+        reviewed = false;
+        committed = false;
+        renderDiff();
+        renderThread();
+        runBtn.disabled = true;
+        rerunBtn.disabled = true;
+        setStatus('Running\u2026', '');
+
+        var messages = [
+          'Parsing unified diff & mapping [L<n>] line annotations\u2026',
+          'Applying ignore rules & hard caps (10 files / 500 lines / 12k tokens)\u2026',
+          'Single-pass Zod-validated JSON review (simulated)\u2026',
+          'Verifying contiguous same-hunk lines on side: RIGHT (0 \u00d7 422)\u2026',
+          'Posting inline suggestion comment + SHA-tagged summary\u2026'
+        ];
+        var stepDelay = prefersReduced ? 40 : 320;
+
+        messages.forEach(function (msg, idx) {
+          var t = setTimeout(function () {
+            if (idx > 0) {
+              stageEls[idx - 1].classList.remove('is-running');
+              stageEls[idx - 1].classList.add('is-done');
+            }
+            stageEls[idx].classList.add('is-running');
+            setLog('stage_' + (idx + 1), msg);
+          }, idx * stepDelay);
+          simTimers.push(t);
+        });
+
+        var doneTimer = setTimeout(function () {
+          stageEls[4].classList.remove('is-running');
+          stageEls[4].classList.add('is-done');
+          reviewed = true;
+          llmCalls += 1;
+          runBtn.disabled = false;
+          rerunBtn.disabled = false;
+          setStatus('Posted', 'ok');
+          renderDiff();
+          renderThread();
+          var sc = SCENARIOS[activeKey];
+          setLog('review_complete', '1 inline finding on ' + sc.file + ':' + sc.targetLine + ' (0 \u00d7 422, simulated).');
+        }, messages.length * stepDelay + 160);
+        simTimers.push(doneTimer);
+      }
+
+      function simulateShaSkip() {
+        clearTimers();
+        resetStages();
+        stageEls[0].classList.add('is-skip');
+        for (var i = 1; i < stageEls.length; i += 1) stageEls[i].classList.add('is-skip');
+        setStatus('Skipped (SHA)', 'skip');
+        var sc = SCENARIOS[activeKey];
+        setLog('sha_skip', 'Marker <!-- diffhound:sha:' + sc.sha + ' --> matched. 426 ms, 0 LLM calls.');
+      }
+
+      document.querySelectorAll('#scenarioTabs button').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          document.querySelectorAll('#scenarioTabs button').forEach(function (b) { b.classList.remove('is-active'); });
+          btn.classList.add('is-active');
+          activeKey = btn.getAttribute('data-scenario');
+          resetScenario();
+        });
+      });
+
+      runBtn.addEventListener('click', simulateReview);
+      rerunBtn.addEventListener('click', simulateShaSkip);
+      resetBtn.addEventListener('click', resetScenario);
+      resetScenario();
+
+      // ── Live Resource Cap & Token Estimator ──────────────────────
+      var rangeFiles = document.getElementById('rangeFiles');
+      var rangeLines = document.getElementById('rangeLines');
+      var rangeChars = document.getElementById('rangeChars');
+      var toggleNoise = document.getElementById('toggleNoise');
+
+      function barClass(ratio) {
+        if (ratio > 1) return 'meter-fill over';
+        if (ratio >= 0.8) return 'meter-fill warn';
+        return 'meter-fill';
+      }
+
+      function updateBudget() {
+        var files = Number(rangeFiles.value);
+        var lines = Number(rangeLines.value);
+        var chars = Number(rangeChars.value);
+        var hasNoise = toggleNoise.checked;
+        var tokens = Math.ceil((lines * chars) / 4);
+
+        var MAX_FILES = 10;
+        var MAX_LINES = 500;
+        var MAX_TOKENS = 12000;
+
+        document.getElementById('valFiles').textContent = files + (files === 1 ? ' file' : ' files');
+        document.getElementById('valLines').textContent = lines + ' lines';
+        document.getElementById('valChars').textContent = chars + ' chars';
+
+        var fRatio = files / MAX_FILES;
+        var lRatio = lines / MAX_LINES;
+        var tRatio = tokens / MAX_TOKENS;
+
+        document.getElementById('meterFilesTxt').textContent = files + ' / ' + MAX_FILES;
+        document.getElementById('meterLinesTxt').textContent = lines + ' / ' + MAX_LINES;
+        document.getElementById('meterTokTxt').textContent = '~' + tokens.toLocaleString() + ' / ' + MAX_TOKENS.toLocaleString();
+
+        var fBar = document.getElementById('meterFilesBar');
+        var lBar = document.getElementById('meterLinesBar');
+        var tBar = document.getElementById('meterTokBar');
+        fBar.style.width = Math.min(100, Math.round(fRatio * 100)) + '%';
+        lBar.style.width = Math.min(100, Math.round(lRatio * 100)) + '%';
+        tBar.style.width = Math.min(100, Math.round(tRatio * 100)) + '%';
+        fBar.className = barClass(fRatio);
+        lBar.className = barClass(lRatio);
+        tBar.className = barClass(tRatio);
+
+        var chips = [];
+        if (hasNoise) chips.push({ text: 'skipped: package-lock.json, dist/bundle.js (ignored)', cls: 'ok' });
+        if (files > MAX_FILES) chips.push({ text: (files - MAX_FILES) + ' file(s) skipped (max-files)', cls: 'trunc' });
+        if (lines > MAX_LINES) chips.push({ text: 'capped (max-changed-lines)', cls: 'trunc' });
+        if (tokens > MAX_TOKENS) chips.push({ text: 'capped (max-input-tokens)', cls: 'trunc' });
+
+        var verdict = document.getElementById('budgetVerdict');
+        while (verdict.firstChild) verdict.removeChild(verdict.firstChild);
+        var vLabel = document.createElement('strong');
+        vLabel.textContent = 'Status: ';
+        verdict.appendChild(vLabel);
+
+        var truncated = files > MAX_FILES || lines > MAX_LINES || tokens > MAX_TOKENS;
+        verdict.appendChild(document.createTextNode(
+          truncated
+            ? '[TRUNCATED] DiffHound trims excess files deterministically before calling Gemini (max output: 2,048 tokens).'
+            : 'Fits inside a single Gemini call (max output: 2,048 tokens, max findings: 10, min confidence: 0.7).'
+        ));
+
+        var chipsEl = document.getElementById('budgetChips');
+        while (chipsEl.firstChild) chipsEl.removeChild(chipsEl.firstChild);
+        if (chips.length === 0) {
+          var okChip = document.createElement('span');
+          okChip.className = 'chip ok';
+          okChip.textContent = 'All files within budget';
+          chipsEl.appendChild(okChip);
+        } else {
+          chips.forEach(function (c) {
+            var span = document.createElement('span');
+            span.className = 'chip ' + c.cls;
+            span.textContent = c.text;
+            chipsEl.appendChild(span);
+          });
+        }
+      }
+
+      [rangeFiles, rangeLines, rangeChars, toggleNoise].forEach(function (el) {
+        el.addEventListener('input', updateBudget);
+        el.addEventListener('change', updateBudget);
+      });
+      updateBudget();
+
+      // ── Quickstart Tabs ──────────────────────────────────────────
+      document.querySelectorAll('#qsTabs button').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var key = btn.getAttribute('data-qs');
+          document.querySelectorAll('#qsTabs button').forEach(function (b) { b.classList.remove('is-active'); });
+          btn.classList.add('is-active');
+          document.querySelectorAll('.qs-panel').forEach(function (p) {
+            p.classList.toggle('is-active', p.getAttribute('data-qs-panel') === key);
+          });
+        });
+      });
+
+      // ── Copy Buttons (clipboard API + graceful fallback) ─────────
+      function fallbackCopy(text) {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (_) {}
+        document.body.removeChild(ta);
+      }
+
+      document.querySelectorAll('.copy-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var target = document.getElementById(btn.getAttribute('data-copy'));
+          if (!target) return;
+          var text = target.textContent || '';
+          var done = function () {
+            btn.textContent = 'Copied \u2713';
+            btn.classList.add('copied');
+            setTimeout(function () {
+              btn.textContent = 'Copy';
+              btn.classList.remove('copied');
+            }, 1800);
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done, function () {
+              fallbackCopy(text);
+              done();
+            });
+          } else {
+            fallbackCopy(text);
+            done();
+          }
+        });
+      });
+    })();
+  </script>
 </body>
 </html>
