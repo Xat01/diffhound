@@ -1,0 +1,114 @@
+import { z } from 'zod';
+import type { DiffFile } from '../diff/parser.js';
+
+export const SeveritySchema = z.enum(['critical', 'high', 'medium', 'low']);
+export type Severity = z.infer<typeof SeveritySchema>;
+
+export const FindingSchema = z.object({
+  file: z.string().min(1),
+  startLine: z.number().int().positive(),
+  endLine: z.number().int().positive(),
+  severity: SeveritySchema,
+  confidence: z.number().min(0).max(1),
+  comment: z.string().min(1),
+  suggestion: z.string().nullable().optional(),
+});
+export type Finding = z.infer<typeof FindingSchema>;
+
+export const ReviewResponseSchema = z.object({
+  findings: z.array(FindingSchema),
+});
+export type ReviewResponse = z.infer<typeof ReviewResponseSchema>;
+
+export const DEFAULT_MIN_CONFIDENCE = 0.7;
+export const DEFAULT_MAX_FINDINGS = 10;
+
+export const REVIEW_JSON_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['findings'],
+  properties: {
+    findings: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['file', 'startLine', 'endLine', 'severity', 'confidence', 'comment'],
+        properties: {
+          file: { type: 'string', description: 'Exact file path from the diff header.' },
+          startLine: { type: 'integer', minimum: 1, description: '1-based start line number.' },
+          endLine: { type: 'integer', minimum: 1, description: '1-based end line number.' },
+          severity: {
+            type: 'string',
+            enum: ['critical', 'high', 'medium', 'low'],
+          },
+          confidence: {
+            type: 'number',
+            minimum: 0,
+            maximum: 1,
+            description: 'Confidence score from 0.0 to 1.0 that this is a real defect.',
+          },
+          comment: {
+            type: 'string',
+            description: 'Concise explanation of the concrete bug, logic error, or security risk.',
+          },
+          suggestion: {
+            type: ['string', 'null'],
+            description: 'Optional replacement code snippet fixing the issue.',
+          },
+        },
+      },
+    },
+  },
+} as const;
+
+const SEVERITY_RANK: Record<Severity, number> = {
+  critical: 4,
+  high: 3,
+  medium: 2,
+  low: 1,
+};
+
+export interface FilterFindingsOptions {
+  minConfidence?: number;
+  maxFindings?: number;
+}
+
+export function filterValidFindings(
+  findings: Finding[],
+  files: DiffFile[],
+  options?: FilterFindingsOptions,
+): Finding[] {
+  const minConfidence = options?.minConfidence ?? DEFAULT_MIN_CONFIDENCE;
+  const maxFindings = options?.maxFindings ?? DEFAULT_MAX_FINDINGS;
+
+  const allowedPaths = new Set<string>();
+  for (const file of files) {
+    allowedPaths.add(file.status === 'deleted' ? file.oldPath : file.newPath);
+  }
+
+  const valid: Finding[] = [];
+  for (const finding of findings) {
+    if (!allowedPaths.has(finding.file)) {
+      continue;
+    }
+    if (finding.confidence < minConfidence) {
+      continue;
+    }
+    const startLine = Math.min(finding.startLine, finding.endLine);
+    const endLine = Math.max(finding.startLine, finding.endLine);
+    valid.push({
+      ...finding,
+      startLine,
+      endLine,
+    });
+  }
+
+  valid.sort((a, b) => {
+    const severityDelta = SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity];
+    if (severityDelta !== 0) return severityDelta;
+    return b.confidence - a.confidence;
+  });
+
+  return valid.slice(0, maxFindings);
+}

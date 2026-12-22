@@ -1,0 +1,210 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { parseUnifiedDiff } from '../src/diff/parser.js';
+import {
+  DEFAULT_MODEL,
+  reviewDiffWithGemini,
+  type InteractionRequest,
+} from '../src/review/gemini.js';
+import {
+  ReviewResponseSchema,
+  filterValidFindings,
+  type Finding,
+} from '../src/review/schema.js';
+
+const SAMPLE_DIFF = [
+  'diff --git a/src/auth.ts b/src/auth.ts',
+  '--- a/src/auth.ts',
+  '+++ b/src/auth.ts',
+  '@@ -1,3 +1,3 @@',
+  ' export function checkToken(a: string, b: string) {',
+  '-  return a === b;',
+  '+  return a.includes(b);',
+  ' }',
+].join('\n');
+
+describe('ReviewResponseSchema', () => {
+  it('accepts valid findings payload', () => {
+    const parsed = ReviewResponseSchema.parse({
+      findings: [
+        {
+          file: 'src/auth.ts',
+          startLine: 2,
+          endLine: 2,
+          severity: 'critical',
+          confidence: 0.95,
+          comment: 'Substring check allows authentication bypass.',
+          suggestion: '  return a === b;',
+        },
+      ],
+    });
+    assert.equal(parsed.findings.length, 1);
+  });
+
+  it('rejects invalid severity, confidence out of bounds, and non-positive lines', () => {
+    assert.throws(() =>
+      ReviewResponseSchema.parse({
+        findings: [
+          {
+            file: 'src/auth.ts',
+            startLine: 1,
+            endLine: 1,
+            severity: 'blocker',
+            confidence: 0.8,
+            comment: 'bad severity',
+          },
+        ],
+      }),
+    );
+
+    assert.throws(() =>
+      ReviewResponseSchema.parse({
+        findings: [
+          {
+            file: 'src/auth.ts',
+            startLine: 1,
+            endLine: 1,
+            severity: 'high',
+            confidence: 1.5,
+            comment: 'bad confidence',
+          },
+        ],
+      }),
+    );
+
+    assert.throws(() =>
+      ReviewResponseSchema.parse({
+        findings: [
+          {
+            file: 'src/auth.ts',
+            startLine: 0,
+            endLine: 1,
+            severity: 'low',
+            confidence: 0.9,
+            comment: 'bad line',
+          },
+        ],
+      }),
+    );
+  });
+});
+
+describe('filterValidFindings', () => {
+  it('drops unknown files, filters confidence, normalizes reversed ranges, sorts, and caps', () => {
+    const files = parseUnifiedDiff(SAMPLE_DIFF);
+    const findings: Finding[] = [
+      {
+        file: 'src/unknown.ts',
+        startLine: 1,
+        endLine: 1,
+        severity: 'critical',
+        confidence: 1,
+        comment: 'Unknown file should be dropped',
+      },
+      {
+        file: 'src/auth.ts',
+        startLine: 2,
+        endLine: 2,
+        severity: 'high',
+        confidence: 0.5,
+        comment: 'Too low confidence',
+      },
+      {
+        file: 'src/auth.ts',
+        startLine: 3,
+        endLine: 1,
+        severity: 'medium',
+        confidence: 0.8,
+        comment: 'Swapped line range',
+      },
+      {
+        file: 'src/auth.ts',
+        startLine: 2,
+        endLine: 2,
+        severity: 'critical',
+        confidence: 0.9,
+        comment: 'Top issue',
+      },
+      {
+        file: 'src/auth.ts',
+        startLine: 2,
+        endLine: 2,
+        severity: 'high',
+        confidence: 0.85,
+        comment: 'Second issue',
+      },
+    ];
+
+    const filtered = filterValidFindings(findings, files, {
+      minConfidence: 0.7,
+      maxFindings: 2,
+    });
+
+    assert.equal(filtered.length, 2);
+    assert.equal(filtered[0]!.comment, 'Top issue');
+    assert.equal(filtered[1]!.comment, 'Second issue');
+
+    const withAll = filterValidFindings(findings, files, {
+      minConfidence: 0.7,
+      maxFindings: 10,
+    });
+    assert.equal(withAll.length, 3);
+    assert.equal(withAll[2]!.startLine, 1);
+    assert.equal(withAll[2]!.endLine, 3);
+  });
+});
+
+describe('reviewDiffWithGemini', () => {
+  it('sends single-pass stateless interactions.create request with untrusted_diff framing', async () => {
+    const files = parseUnifiedDiff(SAMPLE_DIFF);
+    let captured: InteractionRequest | null = null;
+
+    const output = await reviewDiffWithGemini(files, {
+      createInteraction: async (req) => {
+        captured = req;
+        return {
+          output_text: JSON.stringify({
+            findings: [
+              {
+                file: 'src/auth.ts',
+                startLine: 2,
+                endLine: 2,
+                severity: 'critical',
+                confidence: 0.92,
+                comment: 'Token prefix/substring bypass risk.',
+                suggestion: '  return a === b;',
+              },
+            ],
+          }),
+        };
+      },
+    });
+
+    assert.ok(captured);
+    const req = captured as InteractionRequest;
+    assert.equal(req.model, DEFAULT_MODEL);
+    assert.equal(req.store, false);
+    assert.equal(req.response_format.mime_type, 'application/json');
+    assert.match(req.input, /<untrusted_diff>[\s\S]*src\/auth\.ts[\s\S]*<\/untrusted_diff>/);
+    assert.equal(output.findings.length, 1);
+    assert.equal(output.rawFindingCount, 1);
+  });
+
+  it('throws clear error when no Gemini API key is configured', async () => {
+    const files = parseUnifiedDiff(SAMPLE_DIFF);
+    const prevGemini = process.env.GEMINI_API_KEY;
+    const prevGoogle = process.env.GOOGLE_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.GOOGLE_API_KEY;
+
+    try {
+      await assert.rejects(
+        () => reviewDiffWithGemini(files, { apiKey: '' }),
+        /Missing Gemini API key/,
+      );
+    } finally {
+      if (prevGemini !== undefined) process.env.GEMINI_API_KEY = prevGemini;
+      if (prevGoogle !== undefined) process.env.GOOGLE_API_KEY = prevGoogle;
+    }
+  });
+});
