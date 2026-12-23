@@ -1,19 +1,31 @@
 name: 'DiffHound AI Code Review'
-description: 'Free, open-source single-pass AI code review powered by Gemini'
+description: 'Free, open-source single-pass AI code review powered by Gemini or OpenAI-compatible models'
 
 inputs:
   github-token:
     description: 'GitHub token with pull-requests: write permission'
     required: false
     default: ${{ github.token }}
+  provider:
+    description: 'LLM provider: gemini (default) or openai (OpenAI-compatible)'
+    required: false
+    default: ''
   gemini-api-key:
     description: 'Gemini API key (optional on fork PRs; review skips cleanly if absent on forks)'
     required: false
     default: ''
-  model:
-    description: 'Gemini model name'
+  openai-api-key:
+    description: 'OpenAI-compatible API key (optional on fork PRs; review skips cleanly if absent on forks)'
     required: false
-    default: 'gemini-4-hydrogen'
+    default: ''
+  base-url:
+    description: 'Base URL for OpenAI-compatible endpoints (e.g. OpenRouter, Groq, Ollama)'
+    required: false
+    default: ''
+  model:
+    description: 'Model name (defaults to gemini-4-hydrogen for Gemini, gpt-4.1-mini for OpenAI-compatible)'
+    required: false
+    default: ''
   max-files:
     description: 'Maximum number of files included in review'
     required: false
@@ -50,7 +62,10 @@ runs:
       shell: bash
       env:
         GITHUB_TOKEN: ${{ inputs.github-token }}
+        INPUT_PROVIDER: ${{ inputs.provider }}
         GEMINI_API_KEY: ${{ inputs.gemini-api-key }}
+        OPENAI_API_KEY: ${{ inputs.openai-api-key }}
+        INPUT_BASE_URL: ${{ inputs.base-url }}
         INPUT_MODEL: ${{ inputs.model }}
         INPUT_MAX_FILES: ${{ inputs.max-files }}
         INPUT_MAX_LINES: ${{ inputs.max-lines }}

@@ -327,4 +327,74 @@ describe('runGitHubAction', () => {
     assert.equal(nonForkCode, 1);
     assert.match(err.join('\n'), /Missing GEMINI_API_KEY/);
   });
+
+  it('supports OpenAI-compatible provider in GitHub Action and skips cleanly on forks without key', async () => {
+    let openaiCalls = 0;
+    const forkOut: string[] = [];
+
+    const forkCode = await runGitHubAction({
+      env: {
+        GITHUB_EVENT_PATH: '/fake/event.json',
+        GITHUB_TOKEN: 'ghp_test',
+        INPUT_PROVIDER: 'openai',
+      },
+      readEventFile: () => makeEventJson({ headSha: HEAD_SHA_1, isFork: true }),
+      io: {
+        stdout: (t) => forkOut.push(t),
+        stderr: () => {},
+      },
+    });
+    assert.equal(forkCode, 0);
+    assert.match(forkOut.join('\n'), /OPENAI_API_KEY not available/);
+
+    const calls: Array<{ method: string; url: string; body?: unknown }> = [];
+    const okCode = await runGitHubAction({
+      env: {
+        GITHUB_EVENT_PATH: '/fake/event.json',
+        GITHUB_TOKEN: 'ghp_test',
+        INPUT_PROVIDER: 'openai',
+        OPENAI_API_KEY: 'sk-action-test',
+        INPUT_MODEL: 'gpt-4.1-mini',
+      },
+      readEventFile: () => makeEventJson({ headSha: HEAD_SHA_1 }),
+      fetchFn: async (url, init) => {
+        const method = init?.method ?? 'GET';
+        const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
+        calls.push({ method, url, body });
+
+        if (url.includes('/chat/completions')) {
+          openaiCalls += 1;
+          return jsonResponse({
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({ findings: [] }),
+                },
+              },
+            ],
+          });
+        }
+        if (method === 'GET' && url.includes('/issues/7/comments')) {
+          return jsonResponse([]);
+        }
+        if (method === 'GET' && url.includes('/pulls/7')) {
+          return textResponse(SAMPLE_PR_DIFF);
+        }
+        if (method === 'POST' && url.includes('/issues/7/comments')) {
+          return jsonResponse({ id: 101, body: (body as { body: string }).body });
+        }
+        throw new Error(`Unexpected request: ${method} ${url}`);
+      },
+      io: {
+        stdout: () => {},
+        stderr: () => {},
+      },
+    });
+
+    assert.equal(okCode, 0);
+    assert.equal(openaiCalls, 1);
+    const commentCall = calls.find((c) => c.method === 'POST' && c.url.includes('/issues/7/comments'));
+    assert.ok(commentCall);
+    assert.match((commentCall.body as { body: string }).body, /Provider \| `openai`/);
+  });
 });

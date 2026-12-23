@@ -1,4 +1,5 @@
 import type { BudgetedDiff } from '../diff/filter.js';
+import type { ProviderName } from '../review/gemini.js';
 import type { Finding, Severity } from '../review/schema.js';
 import type { IssueComment } from './api.js';
 
@@ -16,6 +17,7 @@ export function findSummaryComment(comments: IssueComment[]): IssueComment | und
 
 export interface SummaryInput {
   headSha: string;
+  provider?: ProviderName;
   model: string;
   budgeted: BudgetedDiff;
   findings: Finding[];
@@ -48,6 +50,7 @@ export function renderSummaryComment(input: SummaryInput): string {
     '| Metric | Value |',
     '| --- | --- |',
     `| Commit | \`${shortSha}\` |`,
+    ...(input.provider ? [`| Provider | \`${input.provider}\` |`] : []),
     `| Model | \`${input.model}\` |`,
     `| Files Included / Skipped | ${input.budgeted.included.length} / ${input.budgeted.skipped.length} |`,
     `| Changed Lines | ${input.budgeted.totalChangedLines} |`,

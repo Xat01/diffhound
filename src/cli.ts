@@ -4,11 +4,10 @@ import { parseArgs } from 'node:util';
 import { DEFAULT_BUDGET, filterAndBudgetDiff, type BudgetedDiff } from './diff/filter.js';
 import { parseUnifiedDiff } from './diff/parser.js';
 import { getGitDiff } from './git.js';
-import {
-  DEFAULT_MODEL,
-  reviewDiffWithGemini,
-  type CreateInteractionFn,
-} from './review/gemini.js';
+import type { FetchFn } from './github/api.js';
+import { DEFAULT_MODEL, type CreateInteractionFn } from './review/gemini.js';
+import { DEFAULT_OPENAI_MODEL } from './review/openai.js';
+import { resolveProviderConfig, reviewDiff } from './review/provider.js';
 import { DEFAULT_MIN_CONFIDENCE, type Finding } from './review/schema.js';
 
 export interface CliIo {
@@ -19,6 +18,7 @@ export interface CliIo {
 export interface CliDeps {
   getDiff?: typeof getGitDiff;
   createInteraction?: CreateInteractionFn;
+  fetchFn?: FetchFn;
   io?: CliIo;
 }
 
@@ -29,8 +29,10 @@ const HELP_TEXT = [
   'Options:',
   '  --staged              Review staged changes (git diff --cached)',
   '  --base <ref>          Review commits in <ref>..HEAD',
-  '  --dry-run             Parse, filter, and report budget without calling Gemini',
-  `  --model <name>        Gemini model (default: ${DEFAULT_MODEL})`,
+  '  --dry-run             Parse, filter, and report budget without calling LLM',
+  '  --provider <name>     Provider: gemini (default) or openai (OpenAI-compatible)',
+  '  --base-url <url>      Base URL for OpenAI-compatible endpoints (e.g. Ollama, OpenRouter)',
+  `  --model <name>        Model name (default: ${DEFAULT_MODEL} / ${DEFAULT_OPENAI_MODEL})`,
   `  --max-files <n>       Max files included (default: ${DEFAULT_BUDGET.maxFiles})`,
   `  --max-lines <n>       Max changed lines included (default: ${DEFAULT_BUDGET.maxChangedLines})`,
   `  --max-tokens <n>      Max estimated input tokens (default: ${DEFAULT_BUDGET.maxInputTokens})`,
@@ -112,6 +114,8 @@ export async function runCli(argv: string[], deps?: CliDeps): Promise<number> {
         staged: { type: 'boolean', default: false },
         base: { type: 'string' },
         'dry-run': { type: 'boolean', default: false },
+        provider: { type: 'string' },
+        'base-url': { type: 'string' },
         model: { type: 'string' },
         'max-files': { type: 'string' },
         'max-lines': { type: 'string' },
@@ -193,11 +197,22 @@ export async function runCli(argv: string[], deps?: CliDeps): Promise<number> {
   }
 
   try {
-    const result = await reviewDiffWithGemini(budgeted.included, {
+    const config = resolveProviderConfig({
+      provider: parsed.values.provider,
+      baseUrl: parsed.values['base-url'],
       model: parsed.values.model,
-      minConfidence,
-      createInteraction: deps?.createInteraction,
     });
+    const result = await reviewDiff(budgeted.included, {
+      provider: config.provider,
+      apiKey: config.apiKey,
+      model: config.model,
+      baseUrl: config.baseUrl,
+      minConfidence,
+      annotatedDiff: budgeted.annotatedDiff,
+      createInteraction: deps?.createInteraction,
+      fetchFn: deps?.fetchFn,
+    });
+    io.stdout(`Provider: ${result.provider}`);
     io.stdout(`Model: ${result.model}`);
     io.stdout(formatReviewPlain(result.findings));
     return 0;
