@@ -11,7 +11,30 @@ import {
 } from './schema.js';
 
 export const DEFAULT_MODEL = 'gemini-4-hydrogen';
-export const DEFAULT_MAX_OUTPUT_TOKENS = 2048;
+export const DEFAULT_MAX_OUTPUT_TOKENS = 4096;
+
+export type ThinkingLevel = 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
+
+const ALLOWED_THINKING_LEVELS = new Set<ThinkingLevel>([
+  'minimal',
+  'low',
+  'medium',
+  'high',
+  'xhigh',
+]);
+
+export function normalizeThinkingLevel(raw: string | undefined): ThinkingLevel | undefined {
+  const trimmed = raw?.trim().toLowerCase() ?? '';
+  if (trimmed.length === 0) {
+    return undefined;
+  }
+  if (ALLOWED_THINKING_LEVELS.has(trimmed as ThinkingLevel)) {
+    return trimmed as ThinkingLevel;
+  }
+  throw new Error(
+    `Unknown thinking level "${raw}". Expected one of: minimal, low, medium, high, xhigh.`,
+  );
+}
 
 const MAX_CLIENT_CACHE_ENTRIES = 4;
 const clientCache = new Map<string, GoogleGenAI>();
@@ -42,6 +65,7 @@ export interface InteractionRequest {
   store: boolean;
   generation_config: {
     max_output_tokens: number;
+    thinking_level?: ThinkingLevel;
   };
   response_format: {
     type: 'text';
@@ -60,6 +84,7 @@ export interface GeminiReviewOptions {
   apiKey?: string;
   model?: string;
   maxOutputTokens?: number;
+  thinkingLevel?: ThinkingLevel;
   minConfidence?: number;
   maxFindings?: number;
   annotatedDiff?: string;
@@ -80,6 +105,8 @@ export async function reviewDiffWithGemini(
 ): Promise<ReviewOutput> {
   const model = options?.model ?? process.env.DIFFHOUND_MODEL ?? DEFAULT_MODEL;
   const maxOutputTokens = options?.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS;
+  const thinkingLevel =
+    options?.thinkingLevel ?? normalizeThinkingLevel(process.env.DIFFHOUND_THINKING_LEVEL);
   const minConfidence = options?.minConfidence ?? DEFAULT_MIN_CONFIDENCE;
   const maxFindings = options?.maxFindings ?? DEFAULT_MAX_FINDINGS;
 
@@ -113,6 +140,7 @@ export async function reviewDiffWithGemini(
     store: false,
     generation_config: {
       max_output_tokens: maxOutputTokens,
+      ...(thinkingLevel ? { thinking_level: thinkingLevel } : {}),
     },
     response_format: {
       type: 'text',

@@ -26,6 +26,10 @@ inputs:
     description: 'Model name (defaults to gemini-4-hydrogen for Gemini, gpt-4.1-mini for OpenAI-compatible)'
     required: false
     default: ''
+  thinking-level:
+    description: 'Optional Gemini thinking level (minimal, low, medium, high, xhigh)'
+    required: false
+    default: ''
   max-files:
     description: 'Maximum number of files included in review'
     required: false
@@ -67,6 +71,7 @@ runs:
         OPENAI_API_KEY: ${{ inputs.openai-api-key }}
         INPUT_BASE_URL: ${{ inputs.base-url }}
         INPUT_MODEL: ${{ inputs.model }}
+        INPUT_THINKING_LEVEL: ${{ inputs.thinking-level }}
         INPUT_MAX_FILES: ${{ inputs.max-files }}
         INPUT_MAX_LINES: ${{ inputs.max-lines }}
         INPUT_MAX_TOKENS: ${{ inputs.max-tokens }}

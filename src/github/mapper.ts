@@ -13,12 +13,14 @@ export type SuggestionValidationResult =
   | {
       status: 'manual';
       normalized: string;
-      reason: 'line-bloat' | 'enclosing-decl' | 'boundary-overlap';
+      reason: 'line-bloat' | 'enclosing-decl' | 'boundary-overlap' | 'dropped-binding';
     };
 
 const DIFF_MARKER_RE = /^\s*\[(?:L\d+|DEL:\d+)\]/;
 const ENCLOSING_DECL_RE =
   /^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function\s+|def\s+|class\s+|func\s+|(?:pub\s+)?(?:async\s+)?fn\s+)/;
+const BINDING_ASSIGN_RE =
+  /^\s*(?:(?:const|let|var)\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*(?::[^=]+)?=\s*(?!=)/;
 
 function normalizeSuggestion(raw: string | null | undefined): string {
   if (!raw) return '';
@@ -53,17 +55,23 @@ export function isContiguousInSingleHunk(
   return false;
 }
 
-function getHunkLineMap(
+function getHunkContext(
   file: DiffFile,
   startLine: number,
   endLine: number,
-): { rangeLines: string[]; prevLine: string | null; nextLine: string | null } | null {
+): {
+  rangeLines: string[];
+  prevLine: string | null;
+  nextLine: string | null;
+  outsideLines: Set<string>;
+} | null {
   for (const hunk of file.hunks) {
     if (hunk.newCount === 0 || startLine < hunk.newStart) {
       continue;
     }
 
     const rangeLines: string[] = [];
+    const outsideCandidates: string[] = [];
     let prevLine: string | null = null;
     let nextLine: string | null = null;
     let expected = startLine;
@@ -72,19 +80,39 @@ function getHunkLineMap(
       if (line.newLine === null) {
         continue;
       }
-      if (line.newLine === startLine - 1) {
-        prevLine = line.content;
+      if (line.newLine >= startLine - 12 && line.newLine < startLine) {
+        const trimmed = line.content.trim();
+        if (trimmed.length >= 12) {
+          outsideCandidates.push(trimmed);
+        }
+        if (line.newLine === startLine - 1) {
+          prevLine = line.content;
+        }
       } else if (line.newLine === expected && expected <= endLine) {
         rangeLines.push(line.content);
         expected += 1;
-      } else if (line.newLine === endLine + 1) {
-        nextLine = line.content;
+      } else if (line.newLine > endLine && line.newLine <= endLine + 12) {
+        const trimmed = line.content.trim();
+        if (trimmed.length >= 12) {
+          outsideCandidates.push(trimmed);
+        }
+        if (line.newLine === endLine + 1) {
+          nextLine = line.content;
+        }
+      } else if (line.newLine > endLine + 12) {
         break;
       }
     }
 
     if (expected > endLine) {
-      return { rangeLines, prevLine, nextLine };
+      const rangeTrimmedSet = new Set(rangeLines.map((l) => l.trim()));
+      const outsideLines = new Set<string>();
+      for (const candidate of outsideCandidates) {
+        if (!rangeTrimmedSet.has(candidate)) {
+          outsideLines.add(candidate);
+        }
+      }
+      return { rangeLines, prevLine, nextLine, outsideLines };
     }
   }
 
@@ -110,17 +138,17 @@ export function validateSuggestionForRange(
     return { status: 'omit', reason: 'diff-marker' };
   }
 
-  const lineMap = getHunkLineMap(file, startLine, endLine);
-  if (!lineMap) {
+  const ctx = getHunkContext(file, startLine, endLine);
+  if (!ctx) {
     return { status: 'valid', normalized };
   }
 
-  if (normalized === lineMap.rangeLines.join('\n')) {
+  if (normalized === ctx.rangeLines.join('\n')) {
     return { status: 'omit', reason: 'no-op' };
   }
 
   const firstSugg = suggLines[0] ?? '';
-  const firstOrig = lineMap.rangeLines[0] ?? '';
+  const firstOrig = ctx.rangeLines[0] ?? '';
   if (
     suggLines.length > 1 &&
     ENCLOSING_DECL_RE.test(firstSugg) &&
@@ -130,22 +158,50 @@ export function validateSuggestionForRange(
   }
 
   const spanLen = endLine - startLine + 1;
-  if (suggLines.length > Math.max(spanLen * 3 + 4, spanLen + 10)) {
+  if (suggLines.length > Math.max(spanLen * 2 + 2, spanLen + 4)) {
     return { status: 'manual', normalized, reason: 'line-bloat' };
   }
 
   if (suggLines.length > 1) {
     const lastSugg = suggLines[suggLines.length - 1] ?? '';
     const overlapsPrev =
-      lineMap.prevLine !== null &&
-      lineMap.prevLine.trim().length >= 6 &&
-      firstSugg === lineMap.prevLine;
+      ctx.prevLine !== null &&
+      ctx.prevLine.trim().length >= 6 &&
+      firstSugg === ctx.prevLine;
     const overlapsNext =
-      lineMap.nextLine !== null &&
-      lineMap.nextLine.trim().length >= 6 &&
-      lastSugg === lineMap.nextLine;
+      ctx.nextLine !== null &&
+      ctx.nextLine.trim().length >= 6 &&
+      lastSugg === ctx.nextLine;
     if (overlapsPrev || overlapsNext) {
       return { status: 'manual', normalized, reason: 'boundary-overlap' };
+    }
+  }
+
+  for (const sLine of suggLines) {
+    const trimmed = sLine.trim();
+    if (trimmed.length >= 12 && ctx.outsideLines.has(trimmed)) {
+      return { status: 'manual', normalized, reason: 'boundary-overlap' };
+    }
+  }
+
+  if (spanLen > 1 && suggLines.length < spanLen) {
+    const suggTrimmedSet = new Set(suggLines.map((l) => l.trim()));
+    for (const origLine of ctx.rangeLines) {
+      if (suggTrimmedSet.has(origLine.trim())) {
+        continue;
+      }
+      const match = origLine.match(BINDING_ASSIGN_RE);
+      const id = match?.[1];
+      if (!id || id.length < 2) {
+        continue;
+      }
+      const refRe = new RegExp(`\\b${id}\\b`);
+      const assignRe = new RegExp(
+        `(?:^|\\n)\\s*(?:(?:const|let|var)\\s+)?${id}\\s*(?::[^=]+)?=\\s*(?!=)`,
+      );
+      if (refRe.test(normalized) && !assignRe.test(normalized)) {
+        return { status: 'manual', normalized, reason: 'dropped-binding' };
+      }
     }
   }
 

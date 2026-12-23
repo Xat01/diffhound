@@ -235,6 +235,8 @@ describe('handleWorkerRequest', () => {
     );
     assert.equal(completeLog.provider, 'gemini');
     assert.equal(completeLog.model, DEFAULT_WORKER_GEMINI_MODEL);
+    assert.equal(completeLog.model, 'gemini-3.5-flash-lite');
+    assert.equal(completeLog.thinkingLevel, undefined);
     assert.ok(completeLog.timingsMs);
   });
 

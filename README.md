@@ -17,10 +17,11 @@ export GEMINI_API_KEY="your-key"
 $env:GEMINI_API_KEY = "your-key"
 ```
 
-Optional model override (defaults to `gemini-4-hydrogen` on CLI/Action, `gemini-3.5-flash-lite` on Cloudflare Worker, and `gpt-4.1-mini` for OpenAI-compatible mode):
+Optional model and thinking-level overrides (defaults to `gemini-4-hydrogen` on CLI/Action, `gemini-3.5-flash-lite` on Cloudflare Worker to stay inside the 30s `ctx.waitUntil()` cap, and `gpt-4.1-mini` for OpenAI-compatible mode):
 
 ```bash
 export DIFFHOUND_MODEL="gemini-4-hydrogen"
+export DIFFHOUND_THINKING_LEVEL="low" # minimal | low | medium | high | xhigh
 ```
 
 ### Multi-Provider (OpenAI-Compatible Endpoints)
@@ -114,7 +115,7 @@ Install DiffHound once across your repositories with zero workflow files in any 
 
 > **Public-repo quota warning:** Installing the self-hosted App with your owner `GEMINI_API_KEY` on **public** repositories allows external fork PRs to consume your API quota. Restrict installation to private or trusted repositories unless you accept public quota usage.
 >
-> **Workers Free plan limits:** Background reviews run inside `ctx.waitUntil()` (30s wall-clock cap, with a default `24000ms` LLM timeout via `DIFFHOUND_TIMEOUT_MS`) and the Free plan's `10ms` CPU limit per invocation. The Worker defaults to `gemini-3.5-flash-lite` for fast latency and caches parsed RSA keys and SDK clients across warm isolates. Set `DIFFHOUND_PROVIDER=openai` with `OPENAI_API_KEY` (and optional `DIFFHOUND_BASE_URL`) to use an OpenAI-compatible provider on Workers. Verify live latency on your target PR size before relying on unattended reviews.
+> **Workers Free plan limits:** Background reviews run inside `ctx.waitUntil()` (30s wall-clock cap, with a default `24000ms` LLM timeout via `DIFFHOUND_TIMEOUT_MS`) and the Free plan's `10ms` CPU limit per invocation. Both `gemini-4-hydrogen` (`low`) and `gemini-3.8-flash` (`low`) exceeded the 30s `waitUntil()` cap on live multi-file PRs, so the Worker defaults to `gemini-3.5-flash-lite` (while CLI and GitHub Action default to `gemini-4-hydrogen` with optional `--thinking-level` / `DIFFHOUND_THINKING_LEVEL`). Parsed RSA keys and SDK clients are cached across warm isolates. Set `DIFFHOUND_PROVIDER=openai` with `OPENAI_API_KEY` (and optional `DIFFHOUND_BASE_URL`) to use an OpenAI-compatible provider on Workers. Verify live latency on your target PR size before relying on unattended reviews.
 
 ## Default Resource Caps
 

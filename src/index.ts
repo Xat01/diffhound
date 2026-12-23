@@ -40,6 +40,7 @@ export { REVIEW_SYSTEM_INSTRUCTION, buildReviewPrompt } from './review/prompt.js
 export {
   DEFAULT_MAX_OUTPUT_TOKENS,
   DEFAULT_MODEL,
+  normalizeThinkingLevel,
   reviewDiffWithGemini,
   type CreateInteractionFn,
   type GeminiReviewOptions,
@@ -47,6 +48,7 @@ export {
   type InteractionResult,
   type ProviderName,
   type ReviewOutput,
+  type ThinkingLevel,
 } from './review/gemini.js';
 
 export {

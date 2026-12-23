@@ -2,10 +2,12 @@ import type { DiffFile } from '../diff/parser.js';
 import type { FetchFn } from '../github/api.js';
 import {
   DEFAULT_MODEL,
+  normalizeThinkingLevel,
   reviewDiffWithGemini,
   type CreateInteractionFn,
   type ProviderName,
   type ReviewOutput,
+  type ThinkingLevel,
 } from './gemini.js';
 import {
   DEFAULT_OPENAI_BASE_URL,
@@ -13,13 +15,14 @@ import {
   reviewDiffWithOpenAI,
 } from './openai.js';
 
-export type { ProviderName };
+export type { ProviderName, ThinkingLevel };
 
 export interface ResolvedProviderConfig {
   provider: ProviderName;
   model: string;
   apiKey: string;
   baseUrl?: string;
+  thinkingLevel?: ThinkingLevel;
 }
 
 export interface ResolveProviderInput {
@@ -27,8 +30,10 @@ export interface ResolveProviderInput {
   model?: string;
   apiKey?: string;
   baseUrl?: string;
+  thinkingLevel?: string;
   env?: Record<string, string | undefined>;
   defaultGeminiModel?: string;
+  defaultGeminiThinkingLevel?: ThinkingLevel;
   defaultOpenAIModel?: string;
 }
 
@@ -38,6 +43,7 @@ export interface ReviewDiffOptions {
   model?: string;
   baseUrl?: string;
   maxOutputTokens?: number;
+  thinkingLevel?: ThinkingLevel;
   minConfidence?: number;
   maxFindings?: number;
   annotatedDiff?: string;
@@ -114,10 +120,18 @@ export function resolveProviderConfig(input: ResolveProviderInput = {}): Resolve
     };
   }
 
+  const thinkingLevel =
+    provider === 'gemini'
+      ? (normalizeThinkingLevel(input.thinkingLevel) ??
+        normalizeThinkingLevel(env.DIFFHOUND_THINKING_LEVEL) ??
+        input.defaultGeminiThinkingLevel)
+      : undefined;
+
   return {
     provider,
     model,
     apiKey,
+    ...(thinkingLevel ? { thinkingLevel } : {}),
   };
 }
 
@@ -144,6 +158,7 @@ export async function reviewDiff(
     apiKey: options.apiKey,
     model: options.model,
     maxOutputTokens: options.maxOutputTokens,
+    thinkingLevel: options.thinkingLevel,
     minConfidence: options.minConfidence,
     maxFindings: options.maxFindings,
     annotatedDiff: options.annotatedDiff,

@@ -86,6 +86,50 @@ const SEVERITY_RANK: Record<Severity, number> = {
   low: 1,
 };
 
+const ISSUE_STOP_WORDS = new Set([
+  'the', 'and', 'for', 'that', 'with', 'this', 'from', 'when', 'into', 'using', 'uses',
+  'will', 'cause', 'causes', 'should', 'instead', 'check', 'checks', 'value', 'line',
+  'lines', 'code', 'file', 'function', 'method', 'variable', 'returns', 'return',
+  'error', 'issue', 'risk', 'without', 'during', 'before', 'after', 'also', 'only',
+  'which', 'where', 'their', 'they', 'them', 'then', 'than', 'been', 'being', 'have',
+  'has', 'does', 'not', 'are', 'was', 'were', 'can', 'may', 'must', 'could', 'would',
+]);
+
+function extractIssueTokens(comment: string): Set<string> {
+  const tokens = new Set<string>();
+  for (const raw of comment.toLowerCase().split(/[^a-z0-9_]+/)) {
+    const token =
+      raw.length >= 4 && raw.endsWith('s') && !raw.endsWith('ss') ? raw.slice(0, -1) : raw;
+    if (token.length >= 3 && !ISSUE_STOP_WORDS.has(token)) {
+      tokens.add(token);
+    }
+  }
+  return tokens;
+}
+
+function isDuplicateFinding(candidate: Finding, kept: Finding): boolean {
+  if (candidate.file !== kept.file) {
+    return false;
+  }
+  if (candidate.startLine <= kept.endLine && candidate.endLine >= kept.startLine) {
+    return true;
+  }
+  const candTokens = extractIssueTokens(candidate.comment);
+  const keptTokens = extractIssueTokens(kept.comment);
+  let intersection = 0;
+  for (const token of candTokens) {
+    if (keptTokens.has(token)) {
+      intersection += 1;
+    }
+  }
+  if (intersection < 3) {
+    return false;
+  }
+  const union = candTokens.size + keptTokens.size - intersection;
+  const minSize = Math.min(candTokens.size, keptTokens.size);
+  return intersection / union >= 0.4 || intersection / minSize >= 0.6;
+}
+
 export interface FilterFindingsOptions {
   minConfidence?: number;
   maxFindings?: number;
@@ -127,5 +171,13 @@ export function filterValidFindings(
     return b.confidence - a.confidence;
   });
 
-  return valid.slice(0, maxFindings);
+  const deduplicated: Finding[] = [];
+  for (const candidate of valid) {
+    if (deduplicated.some((kept) => isDuplicateFinding(candidate, kept))) {
+      continue;
+    }
+    deduplicated.push(candidate);
+  }
+
+  return deduplicated.slice(0, maxFindings);
 }

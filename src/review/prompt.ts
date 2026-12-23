@@ -8,6 +8,7 @@ export const REVIEW_SYSTEM_INSTRUCTION = [
   'Do NOT include unchanged surrounding context lines, enclosing function/class signatures unless those exact lines are inside startLine..endLine, +/-/[L<n>] prefixes, or markdown code fences in suggestion.',
   'If a fix requires edits outside startLine..endLine (such as adding imports elsewhere or editing multiple non-contiguous locations), set suggestion to null and explain the fix in comment.',
   'For secret, token, HMAC, or signature comparisons, suggest constant-time comparison (hmac.compare_digest in Python, crypto.timingSafeEqual in Node/TS, subtle.ConstantTimeCompare in Go) instead of == or ===.',
+  'Report each root-cause defect ONCE at its primary line with ONE consistent fix; never emit duplicate or conflicting findings for the same bug at multiple lines.',
   'If no concrete issues exist, return {"findings": []}.',
 ].join('\n');
 

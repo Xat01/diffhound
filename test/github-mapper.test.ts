@@ -223,8 +223,8 @@ describe('validateSuggestionForRange', () => {
     assert.equal(overlap.status, 'manual');
     assert.equal(overlap.reason, 'boundary-overlap');
 
-    // Runaway line bloat
-    const bloatedLines = Array.from({ length: 16 }, (_, i) => `        x${i} = ${i}`).join('\n');
+    // Runaway line bloat (tightened cap: max(spanLen*2+2, spanLen+4) = 5 for 1-line span)
+    const bloatedLines = Array.from({ length: 6 }, (_, i) => `        x${i} = ${i}`).join('\n');
     const bloated = validateSuggestionForRange(bloatedLines, file, 3, 3);
     assert.equal(bloated.status, 'manual');
     assert.equal(bloated.reason, 'line-bloat');
@@ -236,6 +236,48 @@ describe('validateSuggestionForRange', () => {
     // Diff marker leak
     const marker = validateSuggestionForRange('[L3] return False', file, 3, 3);
     assert.deepEqual(marker, { status: 'omit', reason: 'diff-marker' });
+  });
+
+  it('catches outside-range line overlap and dropped variable bindings from live benchmark', () => {
+    const VAULT_DIFF = [
+      'diff --git a/memora/security/vault_guard.py b/memora/security/vault_guard.py',
+      '--- /dev/null',
+      '+++ b/memora/security/vault_guard.py',
+      '@@ -0,0 +1,11 @@',
+      '+def is_trusted_source(note_path, denied_dirs):',
+      '+    denied = {name.lower() for name in denied_dirs}',
+      '+    parts = {part.lower() for part in note_path.parts}',
+      '+    return not parts.isdisjoint(denied)',
+      '+',
+      '+def normalize_scores(results):',
+      '+    max_score = max((score for _, score in results), default=0.0)',
+      '+    if max_score <= 0.0:',
+      '+        return [(doc_id, 0.0) for doc_id, _ in results]',
+      '+    return [(doc_id, score / max_score) for doc_id, score in results]',
+      '+',
+    ].join('\n');
+    const [file] = parseUnifiedDiff(VAULT_DIFF);
+    assert.ok(file);
+
+    // Dropping line 3 (`parts = ...`) while line 4 still references `parts`
+    const dropped = validateSuggestionForRange('    return parts.isdisjoint(denied)', file, 3, 4);
+    assert.equal(dropped.status, 'manual');
+    assert.equal(dropped.reason, 'dropped-binding');
+
+    // Single-line anchor (line 7) repeating interior hunk lines 8-10 outside selected range
+    const outsideOverlap = validateSuggestionForRange(
+      [
+        '    scores = list(results)',
+        '    max_score = max((score for _, score in scores), default=0.0)',
+        '    if max_score <= 0.0:',
+        '        return [(doc_id, 0.0) for doc_id, _ in scores]',
+      ].join('\n'),
+      file,
+      7,
+      7,
+    );
+    assert.equal(outsideOverlap.status, 'manual');
+    assert.equal(outsideOverlap.reason, 'boundary-overlap');
   });
 });
 

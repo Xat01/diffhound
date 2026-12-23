@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseUnifiedDiff } from '../src/diff/parser.js';
-import { DEFAULT_MODEL } from '../src/review/gemini.js';
+import { DEFAULT_MAX_OUTPUT_TOKENS, DEFAULT_MODEL, normalizeThinkingLevel } from '../src/review/gemini.js';
 import {
   DEFAULT_OPENAI_BASE_URL,
   DEFAULT_OPENAI_MODEL,
@@ -79,7 +79,7 @@ describe('reviewDiffWithOpenAI', () => {
     const body = capturedBody as Record<string, unknown>;
     assert.equal(body.model, 'gpt-4.1-mini');
     assert.equal(body.temperature, 0);
-    assert.equal(body.max_tokens, 2048);
+    assert.equal(body.max_tokens, DEFAULT_MAX_OUTPUT_TOKENS);
     assert.equal((body.response_format as { type: string }).type, 'json_schema');
     assert.equal(
       (body.response_format as { json_schema: { strict: boolean } }).json_schema.strict,
@@ -139,7 +139,7 @@ describe('reviewDiffWithOpenAI', () => {
 
     assert.ok(capturedBody);
     const body = capturedBody as Record<string, unknown>;
-    assert.equal(body.max_completion_tokens, 2048);
+    assert.equal(body.max_completion_tokens, DEFAULT_MAX_OUTPUT_TOKENS);
     assert.equal('max_tokens' in body, false);
     assert.equal('temperature' in body, false);
   });
@@ -202,11 +202,17 @@ describe('resolveProviderConfig and reviewDiff', () => {
     const explicitGemini = resolveProviderConfig({
       provider: 'gemini',
       env: { OPENAI_API_KEY: 'sk-1', GEMINI_API_KEY: 'gm-1' },
-      defaultGeminiModel: 'gemini-3.5-flash-lite',
+      defaultGeminiModel: 'gemini-4-hydrogen',
+      defaultGeminiThinkingLevel: 'low',
     });
     assert.equal(explicitGemini.provider, 'gemini');
-    assert.equal(explicitGemini.model, 'gemini-3.5-flash-lite');
+    assert.equal(explicitGemini.model, 'gemini-4-hydrogen');
+    assert.equal(explicitGemini.thinkingLevel, 'low');
     assert.equal(explicitGemini.apiKey, 'gm-1');
+
+    assert.equal(normalizeThinkingLevel('LOW'), 'low');
+    assert.equal(normalizeThinkingLevel(undefined), undefined);
+    assert.throws(() => normalizeThinkingLevel('turbo'), /Unknown thinking level/);
   });
 
   it('dispatches reviewDiff to the selected provider', async () => {

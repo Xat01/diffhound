@@ -27,6 +27,7 @@ export interface WorkerEnv {
   DIFFHOUND_PROVIDER?: string;
   DIFFHOUND_BASE_URL?: string;
   DIFFHOUND_MODEL?: string;
+  DIFFHOUND_THINKING_LEVEL?: string;
   DIFFHOUND_TIMEOUT_MS?: string;
   GITHUB_API_URL?: string;
 }
@@ -260,6 +261,7 @@ export async function handleWorkerRequest(
           apiKey: providerConfig.apiKey,
           model: providerConfig.model,
           baseUrl: providerConfig.baseUrl,
+          thinkingLevel: providerConfig.thinkingLevel,
           timeoutMs,
           maxFiles: DEFAULT_BUDGET.maxFiles,
           maxChangedLines: DEFAULT_BUDGET.maxChangedLines,
@@ -278,6 +280,7 @@ export async function handleWorkerRequest(
           action: job.action,
           provider: result.provider,
           model: providerConfig.model,
+          thinkingLevel: providerConfig.thinkingLevel,
           durationMs: Date.now() - startedAt,
           timingsMs: result.timingsMs,
           skipped: result.skipped,

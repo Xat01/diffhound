@@ -111,8 +111,8 @@ describe('filterValidFindings', () => {
       },
       {
         file: 'src/auth.ts',
-        startLine: 3,
-        endLine: 1,
+        startLine: 12,
+        endLine: 10,
         severity: 'medium',
         confidence: 0.8,
         comment: 'Swapped line range',
@@ -127,8 +127,8 @@ describe('filterValidFindings', () => {
       },
       {
         file: 'src/auth.ts',
-        startLine: 2,
-        endLine: 2,
+        startLine: 6,
+        endLine: 6,
         severity: 'high',
         confidence: 0.85,
         comment: 'Second issue',
@@ -149,8 +149,60 @@ describe('filterValidFindings', () => {
       maxFindings: 10,
     });
     assert.equal(withAll.length, 3);
-    assert.equal(withAll[2]!.startLine, 1);
-    assert.equal(withAll[2]!.endLine, 3);
+    assert.equal(withAll[2]!.startLine, 10);
+    assert.equal(withAll[2]!.endLine, 12);
+  });
+
+  it('deduplicates overlapping and conflicting same-bug findings while preserving distinct bugs', () => {
+    const cacheDiff = [
+      'diff --git a/memora/retrieval/query_cache.py b/memora/retrieval/query_cache.py',
+      '--- /dev/null',
+      '+++ b/memora/retrieval/query_cache.py',
+      '@@ -0,0 +1,5 @@',
+      '+if time.time() > entry.expires_at:',
+      '+    pass',
+      '+expires_at = time.monotonic() + ttl',
+      '+with self._lock:',
+      '+    self.get(key)',
+    ].join('\n');
+    const files = parseUnifiedDiff(cacheDiff);
+    const findings: Finding[] = [
+      {
+        file: 'memora/retrieval/query_cache.py',
+        startLine: 1,
+        endLine: 1,
+        severity: 'high',
+        confidence: 1.0,
+        comment:
+          'Mixing time.time() for expiration checks with time.monotonic() in put() causes incorrect TTL comparisons.',
+        suggestion: 'if time.monotonic() > entry.expires_at:',
+      },
+      {
+        file: 'memora/retrieval/query_cache.py',
+        startLine: 3,
+        endLine: 3,
+        severity: 'high',
+        confidence: 1.0,
+        comment:
+          'Expiration check uses time.time(), but expires_at is calculated using time.monotonic(). Causes incorrect TTLs.',
+        suggestion: 'expires_at = time.time() + ttl',
+      },
+      {
+        file: 'memora/retrieval/query_cache.py',
+        startLine: 4,
+        endLine: 5,
+        severity: 'critical',
+        confidence: 1.0,
+        comment:
+          'Deadlock risk: get_or_compute acquires self._lock and then calls self.get(key) which re-acquires self._lock.',
+        suggestion: null,
+      },
+    ];
+
+    const filtered = filterValidFindings(findings, files);
+    assert.equal(filtered.length, 2);
+    assert.match(filtered[0]!.comment, /Deadlock risk/);
+    assert.match(filtered[1]!.comment, /time\.monotonic/);
   });
 });
 
@@ -188,6 +240,23 @@ describe('reviewDiffWithGemini', () => {
     assert.match(req.input, /<untrusted_diff>[\s\S]*src\/auth\.ts[\s\S]*<\/untrusted_diff>/);
     assert.equal(output.findings.length, 1);
     assert.equal(output.rawFindingCount, 1);
+  });
+
+  it('forwards thinkingLevel in generation_config when specified', async () => {
+    const files = parseUnifiedDiff(SAMPLE_DIFF);
+    let captured: InteractionRequest | null = null;
+
+    await reviewDiffWithGemini(files, {
+      thinkingLevel: 'low',
+      createInteraction: async (req) => {
+        captured = req;
+        return { output_text: '{"findings":[]}' };
+      },
+    });
+
+    assert.ok(captured);
+    const req = captured as InteractionRequest;
+    assert.equal(req.generation_config.thinking_level, 'low');
   });
 
   it('throws clear error when no Gemini API key is configured', async () => {

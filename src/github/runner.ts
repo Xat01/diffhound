@@ -1,6 +1,6 @@
 import { filterAndBudgetDiff } from '../diff/filter.js';
 import { parseUnifiedDiff } from '../diff/parser.js';
-import type { CreateInteractionFn } from '../review/gemini.js';
+import type { CreateInteractionFn, ThinkingLevel } from '../review/gemini.js';
 import { reviewDiff, type ProviderName } from '../review/provider.js';
 import type { FetchFn, GitHubClient } from './api.js';
 import { mapFindingsToGitHubReview } from './mapper.js';
@@ -18,6 +18,7 @@ export interface ReviewPullRequestOptions {
   apiKey?: string;
   model: string;
   baseUrl?: string;
+  thinkingLevel?: ThinkingLevel;
   timeoutMs?: number;
   maxFiles: number;
   maxChangedLines: number;
@@ -96,6 +97,7 @@ export async function reviewPullRequest(
             apiKey: options.apiKey,
             model: options.model,
             baseUrl: options.baseUrl,
+            thinkingLevel: options.thinkingLevel,
             minConfidence: options.minConfidence,
             annotatedDiff: budgeted.annotatedDiff,
             timeoutMs: options.timeoutMs,

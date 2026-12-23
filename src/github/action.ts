@@ -114,6 +114,7 @@ export async function runGitHubAction(deps?: ActionDeps): Promise<number> {
       provider: env.INPUT_PROVIDER || env.DIFFHOUND_PROVIDER,
       baseUrl: env.INPUT_BASE_URL || env.DIFFHOUND_BASE_URL || env.OPENAI_BASE_URL,
       model: env.INPUT_MODEL || env.DIFFHOUND_MODEL,
+      thinkingLevel: env.INPUT_THINKING_LEVEL || env.DIFFHOUND_THINKING_LEVEL,
       env: {
         ...env,
         GEMINI_API_KEY:
@@ -188,6 +189,7 @@ export async function runGitHubAction(deps?: ActionDeps): Promise<number> {
       apiKey: providerConfig.apiKey,
       model: providerConfig.model,
       baseUrl: providerConfig.baseUrl,
+      thinkingLevel: providerConfig.thinkingLevel,
       maxFiles,
       maxChangedLines,
       maxInputTokens,
