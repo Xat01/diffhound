@@ -13,6 +13,28 @@ import {
 export const DEFAULT_MODEL = 'gemini-4-hydrogen';
 export const DEFAULT_MAX_OUTPUT_TOKENS = 2048;
 
+const MAX_CLIENT_CACHE_ENTRIES = 4;
+const clientCache = new Map<string, GoogleGenAI>();
+
+function getOrCreateGeminiClient(apiKey: string): GoogleGenAI {
+  const key = apiKey.trim();
+  const cached = clientCache.get(key);
+  if (cached) {
+    return cached;
+  }
+  const client = new GoogleGenAI({ apiKey: key });
+  if (clientCache.size >= MAX_CLIENT_CACHE_ENTRIES) {
+    const oldestKey = clientCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      clientCache.delete(oldestKey);
+    }
+  }
+  clientCache.set(key, client);
+  return client;
+}
+
+export type ProviderName = 'gemini' | 'openai';
+
 export interface InteractionRequest {
   model: string;
   system_instruction: string;
@@ -40,10 +62,13 @@ export interface GeminiReviewOptions {
   maxOutputTokens?: number;
   minConfidence?: number;
   maxFindings?: number;
+  annotatedDiff?: string;
+  timeoutMs?: number;
   createInteraction?: CreateInteractionFn;
 }
 
 export interface ReviewOutput {
+  provider: ProviderName;
   model: string;
   findings: Finding[];
   rawFindingCount: number;
@@ -59,7 +84,7 @@ export async function reviewDiffWithGemini(
   const maxFindings = options?.maxFindings ?? DEFAULT_MAX_FINDINGS;
 
   if (files.length === 0) {
-    return { model, findings: [], rawFindingCount: 0 };
+    return { provider: 'gemini', model, findings: [], rawFindingCount: 0 };
   }
 
   let createInteraction = options?.createInteraction;
@@ -70,13 +95,17 @@ export async function reviewDiffWithGemini(
         'Missing Gemini API key. Set GEMINI_API_KEY (or GOOGLE_API_KEY) before running review.',
       );
     }
-    const client = new GoogleGenAI({ apiKey });
+    const client = getOrCreateGeminiClient(apiKey);
+    const timeoutMs = options?.timeoutMs;
     createInteraction = async (req: InteractionRequest) => {
+      if (timeoutMs !== undefined && timeoutMs > 0) {
+        return await client.interactions.create(req, { timeout_ms: timeoutMs });
+      }
       return await client.interactions.create(req);
     };
   }
 
-  const annotatedDiff = formatAnnotatedDiff(files);
+  const annotatedDiff = options?.annotatedDiff ?? formatAnnotatedDiff(files);
   const request: InteractionRequest = {
     model,
     system_instruction: REVIEW_SYSTEM_INSTRUCTION,
@@ -113,6 +142,7 @@ export async function reviewDiffWithGemini(
   });
 
   return {
+    provider: 'gemini',
     model,
     findings,
     rawFindingCount: parsed.findings.length,

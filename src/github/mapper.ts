@@ -7,6 +7,24 @@ export interface MappedReview {
   fallbackFindings: Finding[];
 }
 
+export type SuggestionValidationResult =
+  | { status: 'valid'; normalized: string }
+  | { status: 'omit'; reason: 'empty' | 'fence' | 'diff-marker' | 'no-op' }
+  | {
+      status: 'manual';
+      normalized: string;
+      reason: 'line-bloat' | 'enclosing-decl' | 'boundary-overlap';
+    };
+
+const DIFF_MARKER_RE = /^\s*\[(?:L\d+|DEL:\d+)\]/;
+const ENCLOSING_DECL_RE =
+  /^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function\s+|def\s+|class\s+|func\s+|(?:pub\s+)?(?:async\s+)?fn\s+)/;
+
+function normalizeSuggestion(raw: string | null | undefined): string {
+  if (!raw) return '';
+  return raw.replace(/\r\n/g, '\n').replace(/\n$/, '');
+}
+
 export function isContiguousInSingleHunk(
   file: DiffFile,
   startLine: number,
@@ -17,36 +35,147 @@ export function isContiguousInSingleHunk(
   }
 
   for (const hunk of file.hunks) {
-    const newLines = new Set<number>();
+    if (hunk.newCount === 0 || startLine < hunk.newStart) {
+      continue;
+    }
+
+    let expected = startLine;
     for (const line of hunk.lines) {
-      if (line.newLine !== null) {
-        newLines.add(line.newLine);
+      if (line.newLine === expected) {
+        expected += 1;
+        if (expected > endLine) {
+          return true;
+        }
       }
-    }
-
-    let allPresent = true;
-    for (let ln = startLine; ln <= endLine; ln += 1) {
-      if (!newLines.has(ln)) {
-        allPresent = false;
-        break;
-      }
-    }
-
-    if (allPresent) {
-      return true;
     }
   }
 
   return false;
 }
 
-export function formatInlineCommentBody(finding: Finding): string {
+function getHunkLineMap(
+  file: DiffFile,
+  startLine: number,
+  endLine: number,
+): { rangeLines: string[]; prevLine: string | null; nextLine: string | null } | null {
+  for (const hunk of file.hunks) {
+    if (hunk.newCount === 0 || startLine < hunk.newStart) {
+      continue;
+    }
+
+    const rangeLines: string[] = [];
+    let prevLine: string | null = null;
+    let nextLine: string | null = null;
+    let expected = startLine;
+
+    for (const line of hunk.lines) {
+      if (line.newLine === null) {
+        continue;
+      }
+      if (line.newLine === startLine - 1) {
+        prevLine = line.content;
+      } else if (line.newLine === expected && expected <= endLine) {
+        rangeLines.push(line.content);
+        expected += 1;
+      } else if (line.newLine === endLine + 1) {
+        nextLine = line.content;
+        break;
+      }
+    }
+
+    if (expected > endLine) {
+      return { rangeLines, prevLine, nextLine };
+    }
+  }
+
+  return null;
+}
+
+export function validateSuggestionForRange(
+  suggestion: string | null | undefined,
+  file: DiffFile,
+  startLine: number,
+  endLine: number,
+): SuggestionValidationResult {
+  const normalized = normalizeSuggestion(suggestion);
+  if (normalized.trim().length === 0) {
+    return { status: 'omit', reason: 'empty' };
+  }
+  if (normalized.includes('```')) {
+    return { status: 'omit', reason: 'fence' };
+  }
+
+  const suggLines = normalized.split('\n');
+  if (suggLines.some((line) => DIFF_MARKER_RE.test(line))) {
+    return { status: 'omit', reason: 'diff-marker' };
+  }
+
+  const lineMap = getHunkLineMap(file, startLine, endLine);
+  if (!lineMap) {
+    return { status: 'valid', normalized };
+  }
+
+  if (normalized === lineMap.rangeLines.join('\n')) {
+    return { status: 'omit', reason: 'no-op' };
+  }
+
+  const firstSugg = suggLines[0] ?? '';
+  const firstOrig = lineMap.rangeLines[0] ?? '';
+  if (
+    suggLines.length > 1 &&
+    ENCLOSING_DECL_RE.test(firstSugg) &&
+    !ENCLOSING_DECL_RE.test(firstOrig)
+  ) {
+    return { status: 'manual', normalized, reason: 'enclosing-decl' };
+  }
+
+  const spanLen = endLine - startLine + 1;
+  if (suggLines.length > Math.max(spanLen * 3 + 4, spanLen + 10)) {
+    return { status: 'manual', normalized, reason: 'line-bloat' };
+  }
+
+  if (suggLines.length > 1) {
+    const lastSugg = suggLines[suggLines.length - 1] ?? '';
+    const overlapsPrev =
+      lineMap.prevLine !== null &&
+      lineMap.prevLine.trim().length >= 6 &&
+      firstSugg === lineMap.prevLine;
+    const overlapsNext =
+      lineMap.nextLine !== null &&
+      lineMap.nextLine.trim().length >= 6 &&
+      lastSugg === lineMap.nextLine;
+    if (overlapsPrev || overlapsNext) {
+      return { status: 'manual', normalized, reason: 'boundary-overlap' };
+    }
+  }
+
+  return { status: 'valid', normalized };
+}
+
+export function formatInlineCommentBody(finding: Finding, file?: DiffFile): string {
   const header = `**[${finding.severity.toUpperCase()}]** (confidence: ${finding.confidence.toFixed(2)})`;
   const parts: string[] = [header, '', finding.comment];
 
-  const suggestion = finding.suggestion?.replace(/\r\n/g, '\n');
-  if (suggestion && suggestion.trim().length > 0 && !suggestion.includes('```')) {
-    parts.push('', '```suggestion', suggestion, '```');
+  if (file) {
+    const startLine = Math.min(finding.startLine, finding.endLine);
+    const endLine = Math.max(finding.startLine, finding.endLine);
+    const validation = validateSuggestionForRange(finding.suggestion, file, startLine, endLine);
+    if (validation.status === 'valid') {
+      parts.push('', '```suggestion', validation.normalized, '```');
+    } else if (validation.status === 'manual') {
+      parts.push(
+        '',
+        '**Suggested fix (manual — spans beyond selected lines):**',
+        '```',
+        validation.normalized,
+        '```',
+      );
+    }
+  } else {
+    const suggestion = normalizeSuggestion(finding.suggestion);
+    if (suggestion.trim().length > 0 && !suggestion.includes('```')) {
+      parts.push('', '```suggestion', suggestion, '```');
+    }
   }
 
   return parts.join('\n');
@@ -77,7 +206,7 @@ export function mapFindingsToGitHubReview(findings: Finding[], files: DiffFile[]
       path: finding.file,
       line: endLine,
       side: 'RIGHT',
-      body: formatInlineCommentBody({ ...finding, startLine, endLine }),
+      body: formatInlineCommentBody({ ...finding, startLine, endLine }, file),
     };
 
     // GitHub rejects reviews with 422 when start_line === line.

@@ -1,5 +1,6 @@
 export {
   formatAnnotatedDiff,
+  formatAnnotatedFile,
   getValidNewLineSet,
   parseUnifiedDiff,
   type DiffFile,
@@ -44,8 +45,26 @@ export {
   type GeminiReviewOptions,
   type InteractionRequest,
   type InteractionResult,
+  type ProviderName,
   type ReviewOutput,
 } from './review/gemini.js';
+
+export {
+  DEFAULT_OPENAI_BASE_URL,
+  DEFAULT_OPENAI_MODEL,
+  isLoopbackBaseUrl,
+  reviewDiffWithOpenAI,
+  type OpenAIReviewOptions,
+} from './review/openai.js';
+
+export {
+  normalizeProviderName,
+  resolveProviderConfig,
+  reviewDiff,
+  type ResolveProviderInput,
+  type ResolvedProviderConfig,
+  type ReviewDiffOptions,
+} from './review/provider.js';
 
 export { getGitDiff, type GitDiffMode, type GitDiffOptions } from './git.js';
 
@@ -67,13 +86,16 @@ export {
   reviewPullRequest,
   type ReviewPullRequestOptions,
   type ReviewPullRequestResult,
+  type ReviewStageTimingsMs,
 } from './github/runner.js';
 
 export {
   formatInlineCommentBody,
   isContiguousInSingleHunk,
   mapFindingsToGitHubReview,
+  validateSuggestionForRange,
   type MappedReview,
+  type SuggestionValidationResult,
 } from './github/mapper.js';
 
 export {
@@ -100,6 +122,8 @@ export {
 } from './worker/auth.js';
 
 export {
+  DEFAULT_WORKER_GEMINI_MODEL,
+  DEFAULT_WORKER_LLM_TIMEOUT_MS,
   MAX_WEBHOOK_BYTES,
   handleWorkerRequest,
   type WorkerDeps,

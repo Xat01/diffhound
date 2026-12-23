@@ -6,7 +6,7 @@ import {
   filterAndBudgetDiff,
   isIgnoredPath,
 } from '../src/diff/filter.js';
-import type { DiffFile } from '../src/diff/parser.js';
+import { formatAnnotatedDiff, type DiffFile } from '../src/diff/parser.js';
 
 function makeFile(
   path: string,
@@ -126,5 +126,21 @@ describe('filterAndBudgetDiff', () => {
     assert.deepEqual(result.skipped, [{ path: 'b.ts', reason: 'max-input-tokens' }]);
     assert.equal(estimateTokens('abcd'), 1);
     assert.equal(estimateTokens('abcde'), 2);
+    assert.equal(result.annotatedDiff, formatAnnotatedDiff(result.included));
+  });
+
+  it('produces annotatedDiff identical to formatAnnotatedDiff across multi-file and truncated diffs', () => {
+    const files = [makeFile('a.ts', 2), makeFile('b.ts', 3), makeFile('c.ts', 2)];
+    const full = filterAndBudgetDiff(files);
+    assert.equal(full.annotatedDiff, formatAnnotatedDiff(full.included));
+    assert.equal(full.estimatedTokens, estimateTokens(full.annotatedDiff));
+
+    const capped = filterAndBudgetDiff(files, { maxFiles: 2 });
+    assert.equal(capped.truncated, true);
+    assert.equal(capped.annotatedDiff, formatAnnotatedDiff(capped.included));
+    assert.equal(capped.estimatedTokens, estimateTokens(capped.annotatedDiff));
+
+    const empty = filterAndBudgetDiff([makeFile('package-lock.json', 5)]);
+    assert.equal(empty.annotatedDiff, '');
   });
 });

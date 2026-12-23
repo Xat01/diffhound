@@ -1,7 +1,25 @@
-import { createSign } from 'node:crypto';
+import { createPrivateKey, createSign, type KeyObject } from 'node:crypto';
 import { DEFAULT_GITHUB_API_URL, type FetchFn } from '../github/api.js';
 
 const SIGNATURE_RE = /^sha256=([0-9a-f]{64})$/i;
+const MAX_KEY_CACHE_ENTRIES = 4;
+const privateKeyCache = new Map<string, KeyObject>();
+
+function getOrCreatePrivateKey(normalizedPem: string): KeyObject {
+  const cached = privateKeyCache.get(normalizedPem);
+  if (cached) {
+    return cached;
+  }
+  const keyObject = createPrivateKey(normalizedPem);
+  if (privateKeyCache.size >= MAX_KEY_CACHE_ENTRIES) {
+    const oldestKey = privateKeyCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      privateKeyCache.delete(oldestKey);
+    }
+  }
+  privateKeyCache.set(normalizedPem, keyObject);
+  return keyObject;
+}
 
 function hexToBytes(hex: string): Uint8Array<ArrayBuffer> {
   const bytes = new Uint8Array(new ArrayBuffer(hex.length / 2));
@@ -69,10 +87,11 @@ export function createAppJwt(
   );
   const signingInput = `${header}.${payload}`;
 
+  const keyObject = getOrCreatePrivateKey(normalizedPem);
   const signer = createSign('RSA-SHA256');
   signer.update(signingInput);
   signer.end();
-  const signature = toBase64Url(signer.sign(normalizedPem));
+  const signature = toBase64Url(signer.sign(keyObject));
 
   return `${signingInput}.${signature}`;
 }

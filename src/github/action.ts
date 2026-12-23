@@ -2,7 +2,9 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { DEFAULT_BUDGET } from '../diff/filter.js';
-import { DEFAULT_MODEL, type CreateInteractionFn } from '../review/gemini.js';
+import type { CreateInteractionFn } from '../review/gemini.js';
+import { isLoopbackBaseUrl } from '../review/openai.js';
+import { resolveProviderConfig } from '../review/provider.js';
 import { DEFAULT_MIN_CONFIDENCE } from '../review/schema.js';
 import { createGitHubClient, type FetchFn, type GitHubClient } from './api.js';
 import { reviewPullRequest } from './runner.js';
@@ -108,18 +110,39 @@ export async function runGitHubAction(deps?: ActionDeps): Promise<number> {
 
     const ctx = parsePullRequestEvent(readEvent(eventPath));
 
-    const apiKey =
-      env.GEMINI_API_KEY?.trim() ||
-      env.GOOGLE_API_KEY?.trim() ||
-      env.INPUT_GEMINI_API_KEY?.trim() ||
-      '';
+    const providerConfig = resolveProviderConfig({
+      provider: env.INPUT_PROVIDER || env.DIFFHOUND_PROVIDER,
+      baseUrl: env.INPUT_BASE_URL || env.DIFFHOUND_BASE_URL || env.OPENAI_BASE_URL,
+      model: env.INPUT_MODEL || env.DIFFHOUND_MODEL,
+      env: {
+        ...env,
+        GEMINI_API_KEY:
+          env.GEMINI_API_KEY?.trim() ||
+          env.GOOGLE_API_KEY?.trim() ||
+          env.INPUT_GEMINI_API_KEY?.trim() ||
+          '',
+        OPENAI_API_KEY:
+          env.OPENAI_API_KEY?.trim() || env.INPUT_OPENAI_API_KEY?.trim() || '',
+      },
+    });
 
-    if (apiKey.length === 0) {
+    const needsApiKey = !(
+      providerConfig.provider === 'openai' &&
+      providerConfig.baseUrl !== undefined &&
+      isLoopbackBaseUrl(providerConfig.baseUrl)
+    );
+
+    if (needsApiKey && providerConfig.apiKey.length === 0) {
+      const keyLabel = providerConfig.provider === 'openai' ? 'OPENAI_API_KEY' : 'GEMINI_API_KEY';
       if (ctx.isFork) {
-        io.stdout('Skipping review on fork PR: GEMINI_API_KEY not available.');
+        io.stdout(`Skipping review on fork PR: ${keyLabel} not available.`);
         return 0;
       }
-      throw new Error('Missing GEMINI_API_KEY (or GOOGLE_API_KEY / INPUT_GEMINI_API_KEY).');
+      throw new Error(
+        providerConfig.provider === 'openai'
+          ? 'Missing OPENAI_API_KEY (or INPUT_OPENAI_API_KEY).'
+          : 'Missing GEMINI_API_KEY (or GOOGLE_API_KEY / INPUT_GEMINI_API_KEY).',
+      );
     }
 
     const token = env.GITHUB_TOKEN?.trim() || env.INPUT_GITHUB_TOKEN?.trim() || '';
@@ -127,7 +150,6 @@ export async function runGitHubAction(deps?: ActionDeps): Promise<number> {
       throw new Error('Missing GITHUB_TOKEN (or INPUT_GITHUB_TOKEN).');
     }
 
-    const model = env.INPUT_MODEL?.trim() || env.DIFFHOUND_MODEL?.trim() || DEFAULT_MODEL;
     const maxFiles = parseOptionalPositiveInt(
       env.INPUT_MAX_FILES,
       DEFAULT_BUDGET.maxFiles,
@@ -162,13 +184,16 @@ export async function runGitHubAction(deps?: ActionDeps): Promise<number> {
       client,
       pullNumber: ctx.pullNumber,
       headSha: ctx.headSha,
-      apiKey,
-      model,
+      provider: providerConfig.provider,
+      apiKey: providerConfig.apiKey,
+      model: providerConfig.model,
+      baseUrl: providerConfig.baseUrl,
       maxFiles,
       maxChangedLines,
       maxInputTokens,
       minConfidence,
       createInteraction: deps?.createInteraction,
+      fetchFn: deps?.fetchFn,
     });
 
     if (result.skipped) {

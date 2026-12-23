@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHmac, generateKeyPairSync } from 'node:crypto';
 import { describe, it } from 'node:test';
 import {
+  DEFAULT_WORKER_GEMINI_MODEL,
   handleWorkerRequest,
   type WorkerEnv,
   type WorkerExecutionContext,
@@ -232,5 +233,81 @@ describe('handleWorkerRequest', () => {
       calls.some((c) => c.method === 'POST' && c.url.includes('/issues/12/comments')),
       true,
     );
+    assert.equal(completeLog.provider, 'gemini');
+    assert.equal(completeLog.model, DEFAULT_WORKER_GEMINI_MODEL);
+    assert.ok(completeLog.timingsMs);
+  });
+
+  it('supports OpenAI-compatible Worker configuration without GEMINI_API_KEY', async () => {
+    const logs: Record<string, unknown>[] = [];
+    const errors: Record<string, unknown>[] = [];
+    let openaiCalls = 0;
+
+    const openaiEnv: WorkerEnv = {
+      GITHUB_APP_ID: '98765',
+      GITHUB_APP_PRIVATE_KEY: TEST_PEM,
+      GITHUB_WEBHOOK_SECRET: WEBHOOK_SECRET,
+      DIFFHOUND_PROVIDER: 'openai',
+      OPENAI_API_KEY: 'sk_worker_test',
+    };
+
+    const req = makeWebhookRequest('pull_request', {
+      action: 'opened',
+      installation: { id: 42 },
+      repository: { full_name: 'octo-org/demo-repo' },
+      pull_request: {
+        number: 19,
+        head: { sha: HEAD_SHA },
+      },
+    });
+
+    const { ctx, promises } = makeCtx();
+    const res = await handleWorkerRequest(req, openaiEnv, ctx, {
+      fetchFn: async (url, init) => {
+        const method = init?.method ?? 'GET';
+        const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
+        if (url.includes('/chat/completions')) {
+          openaiCalls += 1;
+          return new Response(
+            JSON.stringify({ choices: [{ message: { content: '{"findings":[]}' } }] }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+        if (method === 'POST' && url.includes('/app/installations/42/access_tokens')) {
+          return new Response(JSON.stringify({ token: 'ghs_worker_tok' }), {
+            status: 201,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        if (method === 'GET' && url.includes('/issues/19/comments')) {
+          return new Response(JSON.stringify([]), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        if (method === 'GET' && url.includes('/pulls/19')) {
+          return new Response(SAMPLE_PR_DIFF, { status: 200 });
+        }
+        if (method === 'POST' && url.includes('/issues/19/comments')) {
+          return new Response(
+            JSON.stringify({ id: 90, body: (body as { body: string }).body }),
+            { status: 201, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+        throw new Error(`Unexpected call: ${method} ${url}`);
+      },
+      log: (entry) => logs.push(entry),
+      logError: (entry) => errors.push(entry),
+    });
+
+    assert.equal(res.status, 202);
+    await Promise.all(promises);
+
+    assert.equal(errors.length, 0);
+    assert.equal(openaiCalls, 1);
+    const completeLog = logs.find((entry) => entry.event === 'diffhound.review_complete');
+    assert.ok(completeLog);
+    assert.equal(completeLog.provider, 'openai');
+    assert.ok(completeLog.timingsMs);
   });
 });

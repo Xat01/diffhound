@@ -1,4 +1,4 @@
-import { formatAnnotatedDiff, type DiffFile } from './parser.js';
+import { formatAnnotatedFile, type DiffFile } from './parser.js';
 
 export interface BudgetConfig {
   maxFiles: number;
@@ -31,6 +31,7 @@ export interface BudgetedDiff {
   totalChangedLines: number;
   estimatedTokens: number;
   truncated: boolean;
+  annotatedDiff: string;
 }
 
 const IGNORED_BASENAMES = new Set([
@@ -120,8 +121,10 @@ export function filterAndBudgetDiff(
   };
 
   const included: DiffFile[] = [];
+  const includedSections: string[] = [];
   const skipped: SkippedFile[] = [];
   let totalChangedLines = 0;
+  let totalChars = 0;
   let estimatedTokens = 0;
   let truncated = false;
 
@@ -156,7 +159,9 @@ export function filterAndBudgetDiff(
       continue;
     }
 
-    const candidateTokens = estimateTokens(formatAnnotatedDiff([...included, file]));
+    const section = formatAnnotatedFile(file);
+    const candidateChars = totalChars + (includedSections.length > 0 ? 2 : 0) + section.length;
+    const candidateTokens = Math.ceil(candidateChars / 4);
     if (candidateTokens > budget.maxInputTokens) {
       skipped.push({ path: targetPath, reason: 'max-input-tokens' });
       truncated = true;
@@ -164,7 +169,9 @@ export function filterAndBudgetDiff(
     }
 
     included.push(file);
+    includedSections.push(section);
     totalChangedLines += fileChangedLines;
+    totalChars = candidateChars;
     estimatedTokens = candidateTokens;
   }
 
@@ -174,5 +181,6 @@ export function filterAndBudgetDiff(
     totalChangedLines,
     estimatedTokens,
     truncated,
+    annotatedDiff: includedSections.join('\n\n'),
   };
 }

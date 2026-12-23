@@ -6,6 +6,7 @@ import {
   formatInlineCommentBody,
   isContiguousInSingleHunk,
   mapFindingsToGitHubReview,
+  validateSuggestionForRange,
 } from '../src/github/mapper.js';
 import {
   SUMMARY_MARKER,
@@ -154,6 +155,87 @@ describe('mapFindingsToGitHubReview', () => {
       mapped.fallbackFindings.map((f) => f.comment),
       ['Spans gap between hunks', 'Outside hunk', 'Deleted file finding'],
     );
+  });
+});
+
+describe('validateSuggestionForRange', () => {
+  const FN_DIFF = [
+    'diff --git a/src/auth.py b/src/auth.py',
+    '--- a/src/auth.py',
+    '+++ b/src/auth.py',
+    '@@ -1,4 +1,4 @@',
+    ' def verify_token(provided, expected):',
+    '     if not provided:',
+    '-        return False',
+    '+        return provided == expected',
+    '     return False',
+  ].join('\n');
+
+  it('validates clean replacements, downgrades scoped leaks to manual, and omits unsafe/no-op suggestions', () => {
+    const [file] = parseUnifiedDiff(FN_DIFF);
+    assert.ok(file);
+
+    // Clean single-line replacement
+    const clean = validateSuggestionForRange(
+      '        return hmac.compare_digest(provided, expected)\n',
+      file,
+      3,
+      3,
+    );
+    assert.deepEqual(clean, {
+      status: 'valid',
+      normalized: '        return hmac.compare_digest(provided, expected)',
+    });
+
+    // Enclosing declaration leak (full function body emitted for line 3)
+    const enclosing = validateSuggestionForRange(
+      'def verify_token(provided, expected):\n    return hmac.compare_digest(provided, expected)',
+      file,
+      3,
+      3,
+    );
+    assert.equal(enclosing.status, 'manual');
+    assert.equal(enclosing.reason, 'enclosing-decl');
+
+    const manualBody = formatInlineCommentBody(
+      {
+        file: 'src/auth.py',
+        startLine: 3,
+        endLine: 3,
+        severity: 'high',
+        confidence: 0.9,
+        comment: 'Use constant-time compare.',
+        suggestion:
+          'def verify_token(provided, expected):\n    return hmac.compare_digest(provided, expected)',
+      },
+      file,
+    );
+    assert.equal(manualBody.includes('```suggestion'), false);
+    assert.match(manualBody, /Suggested fix \(manual/);
+
+    // Boundary overlap (repeats prevLine '    if not provided:')
+    const overlap = validateSuggestionForRange(
+      '    if not provided:\n        return hmac.compare_digest(provided, expected)',
+      file,
+      3,
+      3,
+    );
+    assert.equal(overlap.status, 'manual');
+    assert.equal(overlap.reason, 'boundary-overlap');
+
+    // Runaway line bloat
+    const bloatedLines = Array.from({ length: 16 }, (_, i) => `        x${i} = ${i}`).join('\n');
+    const bloated = validateSuggestionForRange(bloatedLines, file, 3, 3);
+    assert.equal(bloated.status, 'manual');
+    assert.equal(bloated.reason, 'line-bloat');
+
+    // No-op identical replacement
+    const noop = validateSuggestionForRange('        return provided == expected', file, 3, 3);
+    assert.deepEqual(noop, { status: 'omit', reason: 'no-op' });
+
+    // Diff marker leak
+    const marker = validateSuggestionForRange('[L3] return False', file, 3, 3);
+    assert.deepEqual(marker, { status: 'omit', reason: 'diff-marker' });
   });
 });
 

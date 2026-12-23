@@ -33,11 +33,27 @@ export const REVIEW_JSON_SCHEMA = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['file', 'startLine', 'endLine', 'severity', 'confidence', 'comment'],
+        required: [
+          'file',
+          'startLine',
+          'endLine',
+          'severity',
+          'confidence',
+          'comment',
+          'suggestion',
+        ],
         properties: {
           file: { type: 'string', description: 'Exact file path from the diff header.' },
-          startLine: { type: 'integer', minimum: 1, description: '1-based start line number.' },
-          endLine: { type: 'integer', minimum: 1, description: '1-based end line number.' },
+          startLine: {
+            type: 'integer',
+            minimum: 1,
+            description: 'Exact 1-based start line of the minimal contiguous range to replace.',
+          },
+          endLine: {
+            type: 'integer',
+            minimum: 1,
+            description: 'Exact 1-based end line of the minimal contiguous range to replace.',
+          },
           severity: {
             type: 'string',
             enum: ['critical', 'high', 'medium', 'low'],
@@ -54,7 +70,8 @@ export const REVIEW_JSON_SCHEMA = {
           },
           suggestion: {
             type: ['string', 'null'],
-            description: 'Optional replacement code snippet fixing the issue.',
+            description:
+              'Drop-in replacement code ONLY for lines startLine..endLine inclusive (preserving indentation, no surrounding context or code fences), or null if the fix spans multiple locations or needs imports elsewhere.',
           },
         },
       },

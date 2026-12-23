@@ -5,11 +5,15 @@ import {
   type FetchFn,
 } from '../github/api.js';
 import { reviewPullRequest } from '../github/runner.js';
-import { DEFAULT_MODEL, type CreateInteractionFn } from '../review/gemini.js';
+import type { CreateInteractionFn } from '../review/gemini.js';
+import { isLoopbackBaseUrl } from '../review/openai.js';
+import { resolveProviderConfig, type ResolvedProviderConfig } from '../review/provider.js';
 import { DEFAULT_MIN_CONFIDENCE } from '../review/schema.js';
 import { createAppJwt, createInstallationToken, verifyWebhookSignature } from './auth.js';
 
 export const MAX_WEBHOOK_BYTES = 1 * 1024 * 1024;
+export const DEFAULT_WORKER_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+export const DEFAULT_WORKER_LLM_TIMEOUT_MS = 24_000;
 const SUPPORTED_PR_ACTIONS = new Set(['opened', 'synchronize', 'reopened']);
 
 export interface WorkerEnv {
@@ -17,7 +21,13 @@ export interface WorkerEnv {
   GITHUB_APP_PRIVATE_KEY?: string;
   GITHUB_WEBHOOK_SECRET?: string;
   GEMINI_API_KEY?: string;
+  GOOGLE_API_KEY?: string;
+  OPENAI_API_KEY?: string;
+  OPENAI_BASE_URL?: string;
+  DIFFHOUND_PROVIDER?: string;
+  DIFFHOUND_BASE_URL?: string;
   DIFFHOUND_MODEL?: string;
+  DIFFHOUND_TIMEOUT_MS?: string;
   GITHUB_API_URL?: string;
 }
 
@@ -118,14 +128,47 @@ export async function handleWorkerRequest(
   const appId = env.GITHUB_APP_ID?.trim() ?? '';
   const privateKey = env.GITHUB_APP_PRIVATE_KEY?.trim() ?? '';
   const webhookSecret = env.GITHUB_WEBHOOK_SECRET?.trim() ?? '';
-  const apiKey = env.GEMINI_API_KEY?.trim() ?? '';
 
-  if (!appId || !privateKey || !webhookSecret || !apiKey) {
+  let providerConfig: ResolvedProviderConfig;
+  try {
+    providerConfig = resolveProviderConfig({
+      env: env as Record<string, string | undefined>,
+      defaultGeminiModel: DEFAULT_WORKER_GEMINI_MODEL,
+    });
+  } catch (err) {
+    logError({
+      event: 'diffhound.config_error',
+      message: err instanceof Error ? err.message : String(err),
+    });
+    return Response.json({ error: 'Server misconfigured' }, { status: 500 });
+  }
+
+  const needsApiKey = !(
+    providerConfig.provider === 'openai' &&
+    providerConfig.baseUrl !== undefined &&
+    isLoopbackBaseUrl(providerConfig.baseUrl)
+  );
+
+  if (!appId || !privateKey || !webhookSecret || (needsApiKey && !providerConfig.apiKey)) {
     logError({
       event: 'diffhound.config_error',
       message: 'Missing one or more required Worker secrets.',
     });
     return Response.json({ error: 'Server misconfigured' }, { status: 500 });
+  }
+
+  let timeoutMs = DEFAULT_WORKER_LLM_TIMEOUT_MS;
+  const rawTimeout = env.DIFFHOUND_TIMEOUT_MS?.trim();
+  if (rawTimeout) {
+    const parsedTimeout = Number.parseInt(rawTimeout, 10);
+    if (!Number.isInteger(parsedTimeout) || parsedTimeout <= 0 || String(parsedTimeout) !== rawTimeout) {
+      logError({
+        event: 'diffhound.config_error',
+        message: `Invalid DIFFHOUND_TIMEOUT_MS: "${rawTimeout}".`,
+      });
+      return Response.json({ error: 'Server misconfigured' }, { status: 500 });
+    }
+    timeoutMs = parsedTimeout;
   }
 
   const contentLengthHeader = request.headers.get('content-length');
@@ -176,7 +219,6 @@ export async function handleWorkerRequest(
     return Response.json({ ignored: true, reason: 'action' }, { status: 200 });
   }
 
-  const model = env.DIFFHOUND_MODEL?.trim() || DEFAULT_MODEL;
   const apiBaseUrl = env.GITHUB_API_URL?.trim() || undefined;
   const fetchFn = deps?.fetchFn;
   const createInteraction = deps?.createInteraction;
@@ -198,7 +240,8 @@ export async function handleWorkerRequest(
           step: 'installation_token_ok',
           elapsedMs: Date.now() - startedAt,
           pullNumber: job.pullNumber,
-          model,
+          provider: providerConfig.provider,
+          model: providerConfig.model,
         });
         const client = createGitHubClient({
           token: installationToken,
@@ -213,13 +256,17 @@ export async function handleWorkerRequest(
           client,
           pullNumber: job.pullNumber,
           headSha: job.headSha,
-          apiKey,
-          model,
+          provider: providerConfig.provider,
+          apiKey: providerConfig.apiKey,
+          model: providerConfig.model,
+          baseUrl: providerConfig.baseUrl,
+          timeoutMs,
           maxFiles: DEFAULT_BUDGET.maxFiles,
           maxChangedLines: DEFAULT_BUDGET.maxChangedLines,
           maxInputTokens: DEFAULT_BUDGET.maxInputTokens,
           minConfidence: DEFAULT_MIN_CONFIDENCE,
           createInteraction,
+          fetchFn,
         });
 
         log({
@@ -229,8 +276,10 @@ export async function handleWorkerRequest(
           pullNumber: job.pullNumber,
           headSha: job.headSha,
           action: job.action,
-          model,
+          provider: result.provider,
+          model: providerConfig.model,
           durationMs: Date.now() - startedAt,
+          timingsMs: result.timingsMs,
           skipped: result.skipped,
           commentAction: result.commentAction,
           inlineCount: result.inlineCount,

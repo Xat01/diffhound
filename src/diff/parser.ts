@@ -244,31 +244,29 @@ export function getValidNewLineSet(file: DiffFile): Set<number> {
   return valid;
 }
 
-export function formatAnnotatedDiff(files: DiffFile[]): string {
-  const sections: string[] = [];
+export function formatAnnotatedFile(file: DiffFile): string {
+  const displayPath = file.status === 'deleted' ? file.oldPath : file.newPath;
+  const header =
+    file.status === 'renamed'
+      ? `=== FILE: ${file.newPath} (renamed from ${file.oldPath}) ===`
+      : `=== FILE: ${displayPath} (${file.status}) ===`;
 
-  for (const file of files) {
-    const displayPath = file.status === 'deleted' ? file.oldPath : file.newPath;
-    const header =
-      file.status === 'renamed'
-        ? `=== FILE: ${file.newPath} (renamed from ${file.oldPath}) ===`
-        : `=== FILE: ${displayPath} (${file.status}) ===`;
-
-    const body: string[] = [header];
-    for (const hunk of file.hunks) {
-      body.push(hunk.header);
-      for (const line of hunk.lines) {
-        if (line.type === 'add') {
-          body.push(`[L${line.newLine}] +${line.content}`);
-        } else if (line.type === 'delete') {
-          body.push(`[DEL:${line.oldLine}] -${line.content}`);
-        } else {
-          body.push(`[L${line.newLine}]  ${line.content}`);
-        }
+  const body: string[] = [header];
+  for (const hunk of file.hunks) {
+    body.push(hunk.header);
+    for (const line of hunk.lines) {
+      if (line.type === 'add') {
+        body.push(`[L${line.newLine}] +${line.content}`);
+      } else if (line.type === 'delete') {
+        body.push(`[DEL:${line.oldLine}] -${line.content}`);
+      } else {
+        body.push(`[L${line.newLine}]  ${line.content}`);
       }
     }
-    sections.push(body.join('\n'));
   }
+  return body.join('\n');
+}
 
-  return sections.join('\n\n');
+export function formatAnnotatedDiff(files: DiffFile[]): string {
+  return files.map(formatAnnotatedFile).join('\n\n');
 }
