@@ -2,7 +2,13 @@ import { filterAndBudgetDiff } from '../diff/filter.js';
 import { parseUnifiedDiff } from '../diff/parser.js';
 import type { CreateInteractionFn, ThinkingLevel } from '../review/gemini.js';
 import { reviewDiff, type ProviderName } from '../review/provider.js';
+import type { IssueRequirementCheck } from '../review/schema.js';
 import type { FetchFn, GitHubClient } from './api.js';
+import {
+  extractLinkedIssueNumbers,
+  truncateIssueBody,
+  type LinkedIssueContext,
+} from './issues.js';
 import { mapFindingsToGitHubReview } from './mapper.js';
 import {
   extractLastReviewedSha,
@@ -14,6 +20,7 @@ export interface ReviewPullRequestOptions {
   client: GitHubClient;
   pullNumber: number;
   headSha: string;
+  prBody?: string;
   provider?: ProviderName;
   apiKey?: string;
   model: string;
@@ -32,6 +39,7 @@ export interface ReviewStageTimingsMs {
   commentsMs: number;
   diffMs: number;
   budgetMs: number;
+  issuesMs: number;
   llmMs: number;
   publishMs: number;
 }
@@ -47,6 +55,8 @@ export interface ReviewPullRequestResult {
   findingCount: number;
   includedFiles: number;
   skippedFiles: number;
+  linkedIssueNumbers: number[];
+  issueChecks: IssueRequirementCheck[];
   timingsMs: ReviewStageTimingsMs;
 }
 
@@ -71,7 +81,9 @@ export async function reviewPullRequest(
       findingCount: 0,
       includedFiles: 0,
       skippedFiles: 0,
-      timingsMs: { commentsMs, diffMs: 0, budgetMs: 0, llmMs: 0, publishMs: 0 },
+      linkedIssueNumbers: [],
+      issueChecks: [],
+      timingsMs: { commentsMs, diffMs: 0, budgetMs: 0, issuesMs: 0, llmMs: 0, publishMs: 0 },
     };
   }
 
@@ -88,24 +100,48 @@ export async function reviewPullRequest(
   });
   const budgetMs = Date.now() - budgetStart;
 
+  let issuesMs = 0;
+  const linkedIssues: LinkedIssueContext[] = [];
+  const candidateIssueNumbers = extractLinkedIssueNumbers(options.prBody).filter(
+    (num) => num !== options.pullNumber,
+  );
+  if (budgeted.included.length > 0 && candidateIssueNumbers.length > 0 && options.client.getIssue) {
+    const issuesStart = Date.now();
+    const fetched = await Promise.all(
+      candidateIssueNumbers.map((num) => options.client.getIssue!(num).catch(() => null)),
+    );
+    for (const issue of fetched) {
+      if (issue && !issue.isPullRequest) {
+        linkedIssues.push({
+          number: issue.number,
+          title: issue.title,
+          body: truncateIssueBody(issue.body),
+          state: issue.state,
+        });
+      }
+    }
+    issuesMs = Date.now() - issuesStart;
+  }
+
   const llmStart = Date.now();
-  const findings =
+  const reviewOutput =
     budgeted.included.length > 0
-      ? (
-          await reviewDiff(budgeted.included, {
-            provider,
-            apiKey: options.apiKey,
-            model: options.model,
-            baseUrl: options.baseUrl,
-            thinkingLevel: options.thinkingLevel,
-            minConfidence: options.minConfidence,
-            annotatedDiff: budgeted.annotatedDiff,
-            timeoutMs: options.timeoutMs,
-            createInteraction: options.createInteraction,
-            fetchFn: options.fetchFn,
-          })
-        ).findings
-      : [];
+      ? await reviewDiff(budgeted.included, {
+          provider,
+          apiKey: options.apiKey,
+          model: options.model,
+          baseUrl: options.baseUrl,
+          thinkingLevel: options.thinkingLevel,
+          minConfidence: options.minConfidence,
+          annotatedDiff: budgeted.annotatedDiff,
+          linkedIssues,
+          timeoutMs: options.timeoutMs,
+          createInteraction: options.createInteraction,
+          fetchFn: options.fetchFn,
+        })
+      : { provider, model: options.model, findings: [], rawFindingCount: 0, issueChecks: [] };
+  const findings = reviewOutput.findings;
+  const issueChecks = reviewOutput.issueChecks ?? [];
   const llmMs = Date.now() - llmStart;
 
   const publishStart = Date.now();
@@ -127,7 +163,10 @@ export async function reviewPullRequest(
     findings,
     inlineCount: mapped.inlineComments.length,
     fallbackFindings: mapped.fallbackFindings,
+    issueChecks,
   });
+
+  const linkedIssueNumbers = linkedIssues.map((issue) => issue.number);
 
   if (existing) {
     await options.client.updateIssueComment(existing.id, summaryBody);
@@ -142,7 +181,9 @@ export async function reviewPullRequest(
       findingCount: findings.length,
       includedFiles: budgeted.included.length,
       skippedFiles: budgeted.skipped.length,
-      timingsMs: { commentsMs, diffMs, budgetMs, llmMs, publishMs },
+      linkedIssueNumbers,
+      issueChecks,
+      timingsMs: { commentsMs, diffMs, budgetMs, issuesMs, llmMs, publishMs },
     };
   }
 
@@ -157,7 +198,9 @@ export async function reviewPullRequest(
     fallbackCount: mapped.fallbackFindings.length,
     findingCount: findings.length,
     includedFiles: budgeted.included.length,
-    skippedFiles: budgeted.skipped.length,
-    timingsMs: { commentsMs, diffMs, budgetMs, llmMs, publishMs },
+      skippedFiles: budgeted.skipped.length,
+      linkedIssueNumbers,
+      issueChecks,
+      timingsMs: { commentsMs, diffMs, budgetMs, issuesMs, llmMs, publishMs },
   };
 }

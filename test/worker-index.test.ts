@@ -312,4 +312,89 @@ describe('handleWorkerRequest', () => {
     assert.equal(completeLog.provider, 'openai');
     assert.ok(completeLog.timingsMs);
   });
+
+  it('passes PR body linked issues through Worker review and logs counts', async () => {
+    const logs: Record<string, unknown>[] = [];
+    const errors: Record<string, unknown>[] = [];
+    let postedSummary = '';
+
+    const req = makeWebhookRequest('pull_request', {
+      action: 'opened',
+      installation: { id: 42 },
+      repository: { full_name: 'octo-org/demo-repo' },
+      pull_request: {
+        number: 25,
+        body: 'Fixes #55',
+        head: { sha: HEAD_SHA },
+      },
+    });
+
+    const { ctx, promises } = makeCtx();
+    const res = await handleWorkerRequest(req, TEST_ENV, ctx, {
+      fetchFn: async (url, init) => {
+        const method = init?.method ?? 'GET';
+        const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
+        if (method === 'POST' && url.includes('/app/installations/42/access_tokens')) {
+          return new Response(JSON.stringify({ token: 'ghs_worker_tok' }), {
+            status: 201,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        if (method === 'GET' && url.includes('/issues/25/comments')) {
+          return new Response(JSON.stringify([]), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        if (method === 'GET' && url.includes('/pulls/25')) {
+          return new Response(SAMPLE_PR_DIFF, { status: 200 });
+        }
+        if (method === 'GET' && url.endsWith('/issues/55')) {
+          return new Response(
+            JSON.stringify({
+              number: 55,
+              title: 'Require exact token match',
+              body: 'Do not accept prefix matches.',
+              state: 'open',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+        if (method === 'POST' && url.includes('/issues/25/comments')) {
+          postedSummary = (body as { body: string }).body;
+          return new Response(JSON.stringify({ id: 91, body: postedSummary }), {
+            status: 201,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        throw new Error(`Unexpected call: ${method} ${url}`);
+      },
+      createInteraction: async () => ({
+        output_text: JSON.stringify({
+          findings: [],
+          issueChecks: [
+            {
+              issueNumber: 55,
+              status: 'missing',
+              summary: 'Uses startsWith() instead of exact match.',
+              missingRequirements: ['Reject prefix matches'],
+            },
+          ],
+        }),
+      }),
+      log: (entry) => logs.push(entry),
+      logError: (entry) => errors.push(entry),
+    });
+
+    assert.equal(res.status, 202);
+    await Promise.all(promises);
+
+    assert.equal(errors.length, 0);
+    assert.match(postedSummary, /### Linked Issue Checks/);
+    assert.match(postedSummary, /#55 — MISSING/);
+    const completeLog = logs.find((entry) => entry.event === 'diffhound.review_complete');
+    assert.ok(completeLog);
+    assert.equal(completeLog.linkedIssues, 1);
+    assert.equal(completeLog.issueChecks, 1);
+  });
 });

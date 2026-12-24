@@ -1,6 +1,6 @@
 import type { BudgetedDiff } from '../diff/filter.js';
 import type { ProviderName } from '../review/gemini.js';
-import type { Finding, Severity } from '../review/schema.js';
+import type { Finding, IssueRequirementCheck, Severity } from '../review/schema.js';
 import type { IssueComment } from './api.js';
 
 export const SUMMARY_MARKER = '<!-- diffhound:summary -->';
@@ -23,6 +23,7 @@ export interface SummaryInput {
   findings: Finding[];
   inlineCount: number;
   fallbackFindings: Finding[];
+  issueChecks?: IssueRequirementCheck[];
 }
 
 function countBySeverity(findings: Finding[]): Record<Severity, number> {
@@ -83,6 +84,18 @@ export function renderSummaryComment(input: SummaryInput): string {
           lines.push(`  ${sLine}`);
         }
         lines.push('  ```');
+      }
+    }
+  }
+
+  if (input.issueChecks && input.issueChecks.length > 0) {
+    lines.push('', '### Linked Issue Checks', '');
+    for (const check of input.issueChecks) {
+      lines.push(
+        `- **#${check.issueNumber} — ${check.status.toUpperCase()}**: ${check.summary}`,
+      );
+      for (const req of check.missingRequirements) {
+        lines.push(`  - Missing: ${req}`);
       }
     }
   }

@@ -25,17 +25,27 @@ export {
   DEFAULT_MAX_FINDINGS,
   DEFAULT_MIN_CONFIDENCE,
   FindingSchema,
+  IssueCheckStatusSchema,
+  IssueRequirementCheckSchema,
   REVIEW_JSON_SCHEMA,
+  REVIEW_WITH_ISSUES_JSON_SCHEMA,
   ReviewResponseSchema,
   SeveritySchema,
   filterValidFindings,
+  filterValidIssueChecks,
   type FilterFindingsOptions,
   type Finding,
+  type IssueCheckStatus,
+  type IssueRequirementCheck,
   type ReviewResponse,
   type Severity,
 } from './review/schema.js';
 
-export { REVIEW_SYSTEM_INSTRUCTION, buildReviewPrompt } from './review/prompt.js';
+export {
+  REVIEW_SYSTEM_INSTRUCTION,
+  REVIEW_WITH_ISSUES_SYSTEM_INSTRUCTION,
+  buildReviewPrompt,
+} from './review/prompt.js';
 
 export {
   DEFAULT_MAX_OUTPUT_TOKENS,
@@ -79,10 +89,20 @@ export {
   type FetchFn,
   type GitHubClient,
   type GitHubClientOptions,
+  type GitHubIssue,
   type InlineReviewComment,
   type IssueComment,
   type PullRequestReviewPayload,
 } from './github/api.js';
+
+export {
+  MAX_ISSUE_BODY_CHARS,
+  MAX_LINKED_ISSUES,
+  extractLinkedIssueNumbers,
+  formatLinkedIssuesBlock,
+  truncateIssueBody,
+  type LinkedIssueContext,
+} from './github/issues.js';
 
 export {
   reviewPullRequest,

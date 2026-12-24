@@ -7,8 +7,10 @@ import {
   type InteractionRequest,
 } from '../src/review/gemini.js';
 import {
+  REVIEW_WITH_ISSUES_JSON_SCHEMA,
   ReviewResponseSchema,
   filterValidFindings,
+  filterValidIssueChecks,
   type Finding,
 } from '../src/review/schema.js';
 
@@ -257,6 +259,77 @@ describe('reviewDiffWithGemini', () => {
     assert.ok(captured);
     const req = captured as InteractionRequest;
     assert.equal(req.generation_config.thinking_level, 'low');
+  });
+
+  it('filters issue checks and sends linked issue schema/framing via Gemini', async () => {
+    const linkedIssues = [
+      { number: 42, state: 'open', title: 'Exact token match', body: 'Use exact match.' },
+      { number: 12, state: 'open', title: 'Return boolean', body: 'Return true or false.' },
+    ];
+
+    const filteredChecks = filterValidIssueChecks(
+      [
+        { issueNumber: 999, status: 'missing', summary: 'Unknown', missingRequirements: ['x'] },
+        {
+          issueNumber: 12,
+          status: 'satisfied',
+          summary: ' Returns boolean cleanly. ',
+          missingRequirements: ['should be cleared'],
+        },
+        {
+          issueNumber: 42,
+          status: 'partial',
+          summary: 'Uses includes instead of exact equality.',
+          missingRequirements: ['  Exact match check  ', '', 'Add unit test'],
+        },
+        { issueNumber: 42, status: 'missing', summary: 'Duplicate dropped', missingRequirements: [] },
+      ],
+      linkedIssues,
+    );
+    assert.deepEqual(filteredChecks, [
+      {
+        issueNumber: 42,
+        status: 'partial',
+        summary: 'Uses includes instead of exact equality.',
+        missingRequirements: ['Exact match check', 'Add unit test'],
+      },
+      {
+        issueNumber: 12,
+        status: 'satisfied',
+        summary: 'Returns boolean cleanly.',
+        missingRequirements: [],
+      },
+    ]);
+
+    const files = parseUnifiedDiff(SAMPLE_DIFF);
+    let captured: InteractionRequest | null = null;
+    const output = await reviewDiffWithGemini(files, {
+      linkedIssues,
+      createInteraction: async (req) => {
+        captured = req;
+        return {
+          output_text: JSON.stringify({
+            findings: [],
+            issueChecks: [
+              {
+                issueNumber: 42,
+                status: 'missing',
+                summary: 'Still uses substring check.',
+                missingRequirements: ['Use constant-time equality'],
+              },
+            ],
+          }),
+        };
+      },
+    });
+
+    assert.ok(captured);
+    const req = captured as InteractionRequest;
+    assert.equal(req.response_format.schema, REVIEW_WITH_ISSUES_JSON_SCHEMA as unknown as Record<string, unknown>);
+    assert.match(req.system_instruction, /<untrusted_linked_issues>/);
+    assert.match(req.input, /<untrusted_linked_issue number="42" state="open">/);
+    assert.equal(output.issueChecks?.length, 1);
+    assert.equal(output.issueChecks![0]!.issueNumber, 42);
   });
 
   it('throws clear error when no Gemini API key is configured', async () => {

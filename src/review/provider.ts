@@ -1,5 +1,6 @@
 import type { DiffFile } from '../diff/parser.js';
 import type { FetchFn } from '../github/api.js';
+import type { LinkedIssueContext } from '../github/issues.js';
 import {
   DEFAULT_MODEL,
   normalizeThinkingLevel,
@@ -47,6 +48,7 @@ export interface ReviewDiffOptions {
   minConfidence?: number;
   maxFindings?: number;
   annotatedDiff?: string;
+  linkedIssues?: LinkedIssueContext[];
   timeoutMs?: number;
   createInteraction?: CreateInteractionFn;
   fetchFn?: FetchFn;
@@ -149,6 +151,7 @@ export async function reviewDiff(
       minConfidence: options.minConfidence,
       maxFindings: options.maxFindings,
       annotatedDiff: options.annotatedDiff,
+      linkedIssues: options.linkedIssues,
       timeoutMs: options.timeoutMs,
       fetchFn: options.fetchFn,
     });
@@ -162,6 +165,7 @@ export async function reviewDiff(
     minConfidence: options.minConfidence,
     maxFindings: options.maxFindings,
     annotatedDiff: options.annotatedDiff,
+    linkedIssues: options.linkedIssues,
     timeoutMs: options.timeoutMs,
     createInteraction: options.createInteraction,
   });

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { DiffFile } from '../diff/parser.js';
+import type { LinkedIssueContext } from '../github/issues.js';
 
 export const SeveritySchema = z.enum(['critical', 'high', 'medium', 'low']);
 export type Severity = z.infer<typeof SeveritySchema>;
@@ -15,8 +16,20 @@ export const FindingSchema = z.object({
 });
 export type Finding = z.infer<typeof FindingSchema>;
 
+export const IssueCheckStatusSchema = z.enum(['satisfied', 'partial', 'missing']);
+export type IssueCheckStatus = z.infer<typeof IssueCheckStatusSchema>;
+
+export const IssueRequirementCheckSchema = z.object({
+  issueNumber: z.number().int().positive(),
+  status: IssueCheckStatusSchema,
+  summary: z.string().min(1),
+  missingRequirements: z.array(z.string()),
+});
+export type IssueRequirementCheck = z.infer<typeof IssueRequirementCheckSchema>;
+
 export const ReviewResponseSchema = z.object({
   findings: z.array(FindingSchema),
+  issueChecks: z.array(IssueRequirementCheckSchema).optional(),
 });
 export type ReviewResponse = z.infer<typeof ReviewResponseSchema>;
 
@@ -78,6 +91,87 @@ export const REVIEW_JSON_SCHEMA = {
     },
   },
 } as const;
+
+export const REVIEW_WITH_ISSUES_JSON_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['findings', 'issueChecks'],
+  properties: {
+    findings: REVIEW_JSON_SCHEMA.properties.findings,
+    issueChecks: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['issueNumber', 'status', 'summary', 'missingRequirements'],
+        properties: {
+          issueNumber: {
+            type: 'integer',
+            minimum: 1,
+            description: 'Issue number from the <untrusted_linked_issue> number attribute.',
+          },
+          status: {
+            type: 'string',
+            enum: ['satisfied', 'partial', 'missing'],
+            description: 'Whether the diff satisfies the linked issue requirements.',
+          },
+          summary: {
+            type: 'string',
+            description: 'Concise 1-sentence assessment of diff coverage for this issue.',
+          },
+          missingRequirements: {
+            type: 'array',
+            items: { type: 'string' },
+            description:
+              'Concrete unmet requirements from the issue (empty array when status is satisfied).',
+          },
+        },
+      },
+    },
+  },
+} as const;
+
+const MAX_MISSING_REQUIREMENTS_PER_ISSUE = 5;
+
+export function filterValidIssueChecks(
+  checks: IssueRequirementCheck[] | undefined,
+  linkedIssues: LinkedIssueContext[],
+): IssueRequirementCheck[] {
+  if (!checks || checks.length === 0 || linkedIssues.length === 0) {
+    return [];
+  }
+
+  const byIssue = new Map<number, IssueRequirementCheck>();
+  const allowed = new Set(linkedIssues.map((issue) => issue.number));
+
+  for (const check of checks) {
+    if (!allowed.has(check.issueNumber) || byIssue.has(check.issueNumber)) {
+      continue;
+    }
+    const missingRequirements =
+      check.status === 'satisfied'
+        ? []
+        : check.missingRequirements
+            .map((item) => item.trim())
+            .filter((item) => item.length > 0)
+            .slice(0, MAX_MISSING_REQUIREMENTS_PER_ISSUE);
+    byIssue.set(check.issueNumber, {
+      issueNumber: check.issueNumber,
+      status: check.status,
+      summary: check.summary.trim(),
+      missingRequirements,
+    });
+  }
+
+  const ordered: IssueRequirementCheck[] = [];
+  for (const issue of linkedIssues) {
+    const entry = byIssue.get(issue.number);
+    if (entry) {
+      ordered.push(entry);
+    }
+  }
+  return ordered;
+}
 
 const SEVERITY_RANK: Record<Severity, number> = {
   critical: 4,

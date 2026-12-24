@@ -1,13 +1,21 @@
 import { GoogleGenAI } from '@google/genai';
 import { formatAnnotatedDiff, type DiffFile } from '../diff/parser.js';
-import { buildReviewPrompt, REVIEW_SYSTEM_INSTRUCTION } from './prompt.js';
+import type { LinkedIssueContext } from '../github/issues.js';
+import {
+  buildReviewPrompt,
+  REVIEW_SYSTEM_INSTRUCTION,
+  REVIEW_WITH_ISSUES_SYSTEM_INSTRUCTION,
+} from './prompt.js';
 import {
   DEFAULT_MAX_FINDINGS,
   DEFAULT_MIN_CONFIDENCE,
   REVIEW_JSON_SCHEMA,
+  REVIEW_WITH_ISSUES_JSON_SCHEMA,
   ReviewResponseSchema,
   filterValidFindings,
+  filterValidIssueChecks,
   type Finding,
+  type IssueRequirementCheck,
 } from './schema.js';
 
 export const DEFAULT_MODEL = 'gemini-4-hydrogen';
@@ -88,6 +96,7 @@ export interface GeminiReviewOptions {
   minConfidence?: number;
   maxFindings?: number;
   annotatedDiff?: string;
+  linkedIssues?: LinkedIssueContext[];
   timeoutMs?: number;
   createInteraction?: CreateInteractionFn;
 }
@@ -97,6 +106,7 @@ export interface ReviewOutput {
   model: string;
   findings: Finding[];
   rawFindingCount: number;
+  issueChecks?: IssueRequirementCheck[];
 }
 
 export async function reviewDiffWithGemini(
@@ -132,11 +142,15 @@ export async function reviewDiffWithGemini(
     };
   }
 
+  const linkedIssues = options?.linkedIssues ?? [];
+  const hasLinkedIssues = linkedIssues.length > 0;
   const annotatedDiff = options?.annotatedDiff ?? formatAnnotatedDiff(files);
   const request: InteractionRequest = {
     model,
-    system_instruction: REVIEW_SYSTEM_INSTRUCTION,
-    input: buildReviewPrompt(annotatedDiff),
+    system_instruction: hasLinkedIssues
+      ? REVIEW_WITH_ISSUES_SYSTEM_INSTRUCTION
+      : REVIEW_SYSTEM_INSTRUCTION,
+    input: buildReviewPrompt(annotatedDiff, linkedIssues),
     store: false,
     generation_config: {
       max_output_tokens: maxOutputTokens,
@@ -145,7 +159,9 @@ export async function reviewDiffWithGemini(
     response_format: {
       type: 'text',
       mime_type: 'application/json',
-      schema: REVIEW_JSON_SCHEMA as unknown as Record<string, unknown>,
+      schema: (hasLinkedIssues
+        ? REVIEW_WITH_ISSUES_JSON_SCHEMA
+        : REVIEW_JSON_SCHEMA) as unknown as Record<string, unknown>,
     },
   };
 
@@ -168,11 +184,15 @@ export async function reviewDiffWithGemini(
     minConfidence,
     maxFindings,
   });
+  const issueChecks = hasLinkedIssues
+    ? filterValidIssueChecks(parsed.issueChecks, linkedIssues)
+    : undefined;
 
   return {
     provider: 'gemini',
     model,
     findings,
     rawFindingCount: parsed.findings.length,
+    ...(issueChecks ? { issueChecks } : {}),
   };
 }

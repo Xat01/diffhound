@@ -1,13 +1,20 @@
 import { formatAnnotatedDiff, type DiffFile } from '../diff/parser.js';
 import type { FetchFn } from '../github/api.js';
+import type { LinkedIssueContext } from '../github/issues.js';
 import { DEFAULT_MAX_OUTPUT_TOKENS, type ReviewOutput } from './gemini.js';
-import { buildReviewPrompt, REVIEW_SYSTEM_INSTRUCTION } from './prompt.js';
+import {
+  buildReviewPrompt,
+  REVIEW_SYSTEM_INSTRUCTION,
+  REVIEW_WITH_ISSUES_SYSTEM_INSTRUCTION,
+} from './prompt.js';
 import {
   DEFAULT_MAX_FINDINGS,
   DEFAULT_MIN_CONFIDENCE,
   REVIEW_JSON_SCHEMA,
+  REVIEW_WITH_ISSUES_JSON_SCHEMA,
   ReviewResponseSchema,
   filterValidFindings,
+  filterValidIssueChecks,
 } from './schema.js';
 
 export const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
@@ -25,6 +32,7 @@ export interface OpenAIReviewOptions {
   minConfidence?: number;
   maxFindings?: number;
   annotatedDiff?: string;
+  linkedIssues?: LinkedIssueContext[];
   timeoutMs?: number;
   fetchFn?: FetchFn;
 }
@@ -77,15 +85,20 @@ function buildChatBody(
   userPrompt: string,
   maxOutputTokens: number,
   useJsonObjectFallback: boolean,
+  hasLinkedIssues: boolean,
 ): Record<string, unknown> {
   const isReasoning = REASONING_MODEL_RE.test(model);
+  const schema = hasLinkedIssues ? REVIEW_WITH_ISSUES_JSON_SCHEMA : REVIEW_JSON_SCHEMA;
+  const fallbackReminder = hasLinkedIssues
+    ? 'Return strictly valid JSON matching {"findings":[...],"issueChecks":[...]}.'
+    : 'Return strictly valid JSON matching {"findings":[...]}.';
   const body: Record<string, unknown> = {
     model,
     messages: [
       {
         role: 'system',
         content: useJsonObjectFallback
-          ? `${systemInstruction}\nReturn strictly valid JSON matching {"findings":[...]}.`
+          ? `${systemInstruction}\n${fallbackReminder}`
           : systemInstruction,
       },
       {
@@ -100,7 +113,7 @@ function buildChatBody(
           json_schema: {
             name: 'diffhound_review',
             strict: true,
-            schema: REVIEW_JSON_SCHEMA,
+            schema,
           },
         },
   };
@@ -150,16 +163,22 @@ export async function reviewDiffWithOpenAI(
     headers.Authorization = `Bearer ${apiKey}`;
   }
 
+  const linkedIssues = options?.linkedIssues ?? [];
+  const hasLinkedIssues = linkedIssues.length > 0;
+  const systemInstruction = hasLinkedIssues
+    ? REVIEW_WITH_ISSUES_SYSTEM_INSTRUCTION
+    : REVIEW_SYSTEM_INSTRUCTION;
   const annotatedDiff = options?.annotatedDiff ?? formatAnnotatedDiff(files);
-  const userPrompt = buildReviewPrompt(annotatedDiff);
+  const userPrompt = buildReviewPrompt(annotatedDiff, linkedIssues);
 
   const sendRequest = async (useJsonObjectFallback: boolean): Promise<Response> => {
     const body = buildChatBody(
       model,
-      REVIEW_SYSTEM_INSTRUCTION,
+      systemInstruction,
       userPrompt,
       maxOutputTokens,
       useJsonObjectFallback,
+      hasLinkedIssues,
     );
     const signal =
       options?.timeoutMs !== undefined && options.timeoutMs > 0
@@ -234,11 +253,15 @@ export async function reviewDiffWithOpenAI(
     minConfidence,
     maxFindings,
   });
+  const issueChecks = hasLinkedIssues
+    ? filterValidIssueChecks(parsed.issueChecks, linkedIssues)
+    : undefined;
 
   return {
     provider: 'openai',
     model,
     findings,
     rawFindingCount: parsed.findings.length,
+    ...(issueChecks ? { issueChecks } : {}),
   };
 }
