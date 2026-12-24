@@ -53,6 +53,7 @@ interface WebhookPullRequestPayload {
   };
   pull_request?: {
     number?: unknown;
+    body?: unknown;
     head?: {
       sha?: unknown;
     };
@@ -66,6 +67,7 @@ interface ParsedWebhookJob {
   repo: string;
   pullNumber: number;
   headSha: string;
+  prBody?: string;
 }
 
 function defaultLog(entry: Record<string, unknown>): void {
@@ -101,7 +103,16 @@ function parseWebhookJob(payload: WebhookPullRequestPayload): ParsedWebhookJob |
     throw new Error('Missing pull_request.head.sha in webhook payload.');
   }
 
-  return { action, installationId, owner, repo, pullNumber, headSha };
+  const prBody = typeof payload.pull_request?.body === 'string' ? payload.pull_request.body : undefined;
+  return {
+    action,
+    installationId,
+    owner,
+    repo,
+    pullNumber,
+    headSha,
+    ...(prBody !== undefined ? { prBody } : {}),
+  };
 }
 
 export async function handleWorkerRequest(
@@ -257,6 +268,7 @@ export async function handleWorkerRequest(
           client,
           pullNumber: job.pullNumber,
           headSha: job.headSha,
+          prBody: job.prBody,
           provider: providerConfig.provider,
           apiKey: providerConfig.apiKey,
           model: providerConfig.model,
@@ -290,6 +302,8 @@ export async function handleWorkerRequest(
           findingCount: result.findingCount,
           includedFiles: result.includedFiles,
           skippedFiles: result.skippedFiles,
+          linkedIssues: result.linkedIssueNumbers.length,
+          issueChecks: result.issueChecks.length,
         });
       } catch (err) {
         logError({

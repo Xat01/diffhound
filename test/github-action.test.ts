@@ -22,11 +22,17 @@ const SAMPLE_PR_DIFF = [
   ' }',
 ].join('\n');
 
-function makeEventJson(options: { headSha: string; isFork?: boolean; pullNumber?: number }): string {
+function makeEventJson(options: {
+  headSha: string;
+  isFork?: boolean;
+  pullNumber?: number;
+  body?: string;
+}): string {
   return JSON.stringify({
     repository: { full_name: 'octo-org/demo-repo' },
     pull_request: {
       number: options.pullNumber ?? 7,
+      body: options.body,
       head: {
         sha: options.headSha,
         repo: {
@@ -396,5 +402,87 @@ describe('runGitHubAction', () => {
     const commentCall = calls.find((c) => c.method === 'POST' && c.url.includes('/issues/7/comments'));
     assert.ok(commentCall);
     assert.match((commentCall.body as { body: string }).body, /Provider \| `openai`/);
+  });
+
+  it('fetches linked issues referenced in PR body, skips 404/PR refs, and renders Linked Issue Checks', async () => {
+    const calls: Array<{ method: string; url: string; body?: unknown }> = [];
+    let capturedInput = '';
+
+    const code = await runGitHubAction({
+      env: {
+        GITHUB_EVENT_PATH: '/fake/event.json',
+        GITHUB_TOKEN: 'ghp_test',
+        GEMINI_API_KEY: 'gm_test',
+      },
+      readEventFile: () =>
+        makeEventJson({
+          headSha: HEAD_SHA_1,
+          body: 'Closes #42\nFixes #404\nResolves #99',
+        }),
+      fetchFn: async (url, init) => {
+        const method = init?.method ?? 'GET';
+        const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
+        calls.push({ method, url, body });
+
+        if (method === 'GET' && url.includes('/issues/7/comments')) {
+          return jsonResponse([]);
+        }
+        if (method === 'GET' && url.includes('/pulls/7')) {
+          return textResponse(SAMPLE_PR_DIFF);
+        }
+        if (method === 'GET' && url.endsWith('/issues/42')) {
+          return jsonResponse({
+            number: 42,
+            title: 'Prevent substring token bypass',
+            body: 'Verify full token equality.',
+            state: 'open',
+          });
+        }
+        if (method === 'GET' && url.endsWith('/issues/404')) {
+          return new Response('Not Found', { status: 404 });
+        }
+        if (method === 'GET' && url.endsWith('/issues/99')) {
+          return jsonResponse({
+            number: 99,
+            title: 'Some other PR',
+            body: 'Ignore me',
+            state: 'open',
+            pull_request: { url: 'https://api.github.com/repos/octo-org/demo-repo/pulls/99' },
+          });
+        }
+        if (method === 'POST' && url.includes('/issues/7/comments')) {
+          return jsonResponse({ id: 202, body: (body as { body: string }).body });
+        }
+        throw new Error(`Unexpected request: ${method} ${url}`);
+      },
+      createInteraction: async (req) => {
+        capturedInput = req.input;
+        return {
+          output_text: JSON.stringify({
+            findings: [],
+            issueChecks: [
+              {
+                issueNumber: 42,
+                status: 'missing',
+                summary: 'Still uses includes() instead of exact match.',
+                missingRequirements: ['Verify exact equality'],
+              },
+            ],
+          }),
+        };
+      },
+      io: {
+        stdout: () => {},
+        stderr: () => {},
+      },
+    });
+
+    assert.equal(code, 0);
+    assert.match(capturedInput, /Prevent substring token bypass/);
+    assert.equal(capturedInput.includes('Some other PR'), false);
+    const commentCall = calls.find((c) => c.method === 'POST' && c.url.includes('/issues/7/comments'));
+    assert.ok(commentCall);
+    assert.match((commentCall.body as { body: string }).body, /### Linked Issue Checks/);
+    assert.match((commentCall.body as { body: string }).body, /#42 — MISSING/);
   });
 });

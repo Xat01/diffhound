@@ -15,6 +15,7 @@ export interface PullRequestEventContext {
   pullNumber: number;
   headSha: string;
   isFork: boolean;
+  prBody?: string;
 }
 
 interface RawGitHubEvent {
@@ -23,6 +24,7 @@ interface RawGitHubEvent {
   };
   pull_request?: {
     number?: number;
+    body?: string | null;
     head?: {
       sha?: string;
       repo?: {
@@ -91,7 +93,8 @@ export function parsePullRequestEvent(rawJson: string): PullRequestEventContext 
     headRepo?.fork === true ||
     (typeof headRepo?.full_name === 'string' && headRepo.full_name !== fullName);
 
-  return { owner, repo, pullNumber, headSha, isFork };
+  const prBody = typeof event.pull_request?.body === 'string' ? event.pull_request.body : undefined;
+  return { owner, repo, pullNumber, headSha, isFork, ...(prBody !== undefined ? { prBody } : {}) };
 }
 
 export async function runGitHubAction(deps?: ActionDeps): Promise<number> {
@@ -185,6 +188,7 @@ export async function runGitHubAction(deps?: ActionDeps): Promise<number> {
       client,
       pullNumber: ctx.pullNumber,
       headSha: ctx.headSha,
+      prBody: ctx.prBody,
       provider: providerConfig.provider,
       apiKey: providerConfig.apiKey,
       model: providerConfig.model,

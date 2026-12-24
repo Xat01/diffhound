@@ -85,6 +85,7 @@ jobs:
 
 - **Fork PRs:** When `GEMINI_API_KEY` is unavailable on a public fork PR, DiffHound logs a notice and exits `0` cleanly without failing CI.
 - **No-op Re-runs:** The summary comment stores `<!-- diffhound:sha:<head_sha> -->`. Re-running on the same commit skips both diff fetching and LLM calls.
+- **PR-vs-Issue Checks:** When a PR description references same-repo closing keywords (`Closes #12`, `Fixes #34`, `Resolves #56` — up to 3 issues, truncated to 2,000 chars each), DiffHound fetches those issues and evaluates whether the diff satisfies their requirements in the same single LLM pass under `### Linked Issue Checks`. Issue text is wrapped in `<untrusted_linked_issues>` delimiters and treated strictly as untrusted data.
 - **Zero Extra Dependencies:** Uses Node's built-in `fetch` against the GitHub REST API and runs `npm ci` + `tsc` inside `${{ github.action_path }}` (never the target repository).
 
 ## Self-Hosted GitHub App (Cloudflare Workers — $0 Free Tier)

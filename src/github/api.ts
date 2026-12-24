@@ -8,6 +8,14 @@ export interface IssueComment {
   body: string;
 }
 
+export interface GitHubIssue {
+  number: number;
+  title: string;
+  body: string;
+  state: string;
+  isPullRequest: boolean;
+}
+
 export interface InlineReviewComment {
   path: string;
   line: number;
@@ -37,6 +45,7 @@ export interface GitHubClientOptions {
 
 export interface GitHubClient {
   getPullRequestDiff(pullNumber: number): Promise<string>;
+  getIssue?(issueNumber: number): Promise<GitHubIssue | null>;
   listIssueComments(pullNumber: number): Promise<IssueComment[]>;
   createIssueComment(pullNumber: number, body: string): Promise<IssueComment>;
   updateIssueComment(commentId: number, body: string): Promise<IssueComment>;
@@ -138,6 +147,35 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
 
       const bytes = await readStreamWithByteLimit(res.body, maxDiffBytes, `PR #${pullNumber} diff`);
       return new TextDecoder('utf-8').decode(bytes);
+    },
+
+    async getIssue(issueNumber: number): Promise<GitHubIssue | null> {
+      const url = `${baseUrl}${repoPath}/issues/${issueNumber}`;
+      const res = await fetchFn(url, {
+        method: 'GET',
+        headers: buildHeaders(options.token, 'application/vnd.github+json'),
+      });
+      if (res.status === 404 || res.status === 410) {
+        return null;
+      }
+      await ensureOk(res, `GET issue #${issueNumber}`);
+      const data = (await res.json()) as {
+        number?: unknown;
+        title?: unknown;
+        body?: unknown;
+        state?: unknown;
+        pull_request?: unknown;
+      };
+      if (typeof data.number !== 'number' || typeof data.title !== 'string') {
+        throw new Error(`GitHub API GET issue #${issueNumber} returned invalid payload.`);
+      }
+      return {
+        number: data.number,
+        title: data.title,
+        body: typeof data.body === 'string' ? data.body : '',
+        state: typeof data.state === 'string' ? data.state : 'open',
+        isPullRequest: Boolean(data.pull_request),
+      };
     },
 
     async listIssueComments(pullNumber: number): Promise<IssueComment[]> {

@@ -319,5 +319,26 @@ describe('summary helpers', () => {
       { id: 42, body },
     ]);
     assert.equal(found?.id, 42);
+    assert.equal(body.includes('### Linked Issue Checks'), false);
+
+    const withIssues = renderSummaryComment({
+      headSha: sha,
+      model: 'gemini-4-hydrogen',
+      budgeted,
+      findings: [],
+      inlineCount: 0,
+      fallbackFindings: [],
+      issueChecks: [
+        {
+          issueNumber: 12,
+          status: 'partial',
+          summary: 'Adds validation but misses empty-input case.',
+          missingRequirements: ['Reject empty string'],
+        },
+      ],
+    });
+    assert.match(withIssues, /### Linked Issue Checks/);
+    assert.match(withIssues, /- \*\*#12 — PARTIAL\*\*: Adds validation but misses empty-input case\./);
+    assert.match(withIssues, /  - Missing: Reject empty string/);
   });
 });

@@ -234,4 +234,47 @@ describe('resolveProviderConfig and reviewDiff', () => {
     });
     assert.equal(openaiOut.provider, 'openai');
   });
+
+  it('sends linked issues schema and parses issueChecks on OpenAI-compatible provider', async () => {
+    const files = parseUnifiedDiff(SAMPLE_DIFF);
+    let capturedBody: Record<string, unknown> | null = null;
+    const output = await reviewDiffWithOpenAI(files, {
+      apiKey: 'sk-test-123',
+      linkedIssues: [
+        { number: 7, state: 'open', title: 'Exact match', body: 'Reject substrings.' },
+      ],
+      fetchFn: async (_url, init) => {
+        capturedBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        return new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    findings: [],
+                    issueChecks: [
+                      {
+                        issueNumber: 7,
+                        status: 'missing',
+                        summary: 'Substring check remains.',
+                        missingRequirements: ['Reject partial token matches'],
+                      },
+                    ],
+                  }),
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      },
+    });
+
+    assert.ok(capturedBody);
+    const rf = (capturedBody as { response_format: { json_schema: { schema: { required: string[] } } } })
+      .response_format;
+    assert.deepEqual(rf.json_schema.schema.required, ['findings', 'issueChecks']);
+    assert.equal(output.issueChecks?.length, 1);
+    assert.equal(output.issueChecks![0]!.status, 'missing');
+  });
 });
